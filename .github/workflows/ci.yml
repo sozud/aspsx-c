@@ -51,4 +51,4 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - run: clang-format --dry-run --Werror src/*.c src/*.h
+      - run: pipx run clang-format==18.1.8 --dry-run --Werror src/*.c src/*.h

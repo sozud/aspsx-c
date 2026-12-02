@@ -274,7 +274,7 @@ struct cursor {
 /* Code and record buffers (asm: code_seg, tmp_seg): spilled to the pool when
  * either passes spill_at at the start of a statement. One statement can write
  * past the end (in the original into whatever follows), hence the slack. */
-#define NO_REC ((size_t) - 1)
+#define NO_REC SIZE_MAX
 enum {
     MAX_SECTIONS = 64,
     LINE_MAX = 512,

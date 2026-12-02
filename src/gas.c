@@ -911,8 +911,10 @@ static bool same_key(struct key x, struct key y) {
 static void order_relocs(struct gctx* g, int s) {
     struct reloc* r = g->rel[s];
     size_t n = g->nrel[s], k = 0;
-    struct reloc* out = xrealloc(NULL, (n ? n : 1) * sizeof *out);
-    int* lo = xrealloc(NULL, (n ? n : 1) * sizeof *lo);
+    if (n == 0)
+        return;
+    struct reloc* out = xrealloc(NULL, n * sizeof *out);
+    int* lo = xrealloc(NULL, n * sizeof *lo);
 
     for (size_t i = 0; i < n; i++) {
         lo[i] = -1;
@@ -1320,7 +1322,8 @@ static void write_source(struct gctx* g) {
         }
     }
     fix_branches(g, marks_of);
-    qsort(g->ev, g->nev, sizeof *g->ev, ev_cmp);
+    if (g->nev)
+        qsort(g->ev, g->nev, sizeof *g->ev, ev_cmp);
     int cur = -1; /* the section GNU as is in */
     bool* started = xcalloc((size_t)g->nsects + 1);
     bool after_text = false;

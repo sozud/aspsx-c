@@ -158,8 +158,10 @@ void asm_line(struct aspsx* a) {
         }
         define_label(a, s);
         c = (uint8_t)*p;
-        if (c == ':')
-            c = (uint8_t) * ++p;
+        if (c == ':') {
+            p++;
+            c = (uint8_t)*p;
+        }
         if (c != ' ') {
             statement(a, p);
             return;
