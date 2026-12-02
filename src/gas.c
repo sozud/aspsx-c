@@ -1,0 +1,1444 @@
+/*
+ * GNU as output mode (--gas): not part of the original.
+ *
+ * Pass 1 keeps pass-through lines (include-asm blocks: cc1's #APP ...
+ * #NO_APP text, lines ending in "# maspsx-keep", .include of labels.inc /
+ * macro.inc) out of the assembler and marks their place in the record
+ * stream; pass 2 writes the LNK object to a temporary file, with a
+ * GAS_LNK_TEXT record at each mark. gas_write then translates that object
+ * into GNU as source: section bytes as data, labels at their offsets, a
+ * .reloc per patch, and the pass-through text in place.
+ *
+ * Patches map to relocations as in lnk2elf, so GNU as on the output gives
+ * the ELF lnk2elf makes from the object. Targets inside the file are written
+ * as labels, so pass-through bytes in between move them correctly.
+ */
+#include <stdarg.h>
+#include <stdlib.h>
+#include <string.h>
+
+#include "aspsx.h"
+
+/* pass 1 */
+
+static const char HACK[] = "__maspsx_include_asm_hack_";
+
+static bool blank(int c) { return c == ' ' || c == '\t'; }
+
+/* `s` (trimmed, `n` bytes) is the word `w`, then blanks and `rest...` */
+static bool word_then(
+    const char* s, size_t n, const char* w, const char* rest) {
+    size_t lw = strlen(w), lr = strlen(rest), k = lw;
+
+    if (n <= lw || memcmp(s, w, lw) != 0 || !blank(s[lw]))
+        return false;
+    while (k < n && blank(s[k]))
+        k++;
+    return n - k >= lr && memcmp(s + k, rest, lr) == 0;
+}
+
+static bool ends_with(const char* s, size_t n, const char* t) {
+    size_t l = strlen(t);
+    return n >= l && memcmp(s + n - l, t, l) == 0;
+}
+
+/* .include "<dir>/labels.inc" or macro.inc */
+static bool labels_include(const char* s, size_t n) {
+    if (!word_then(s, n, ".include", "\"") || s[n - 1] != '"')
+        return false;
+    const char* q = memchr(s, '"', n);
+    size_t l = (size_t)(s + n - 1 - (q + 1));
+    for (const char* f = q + 1; f < s + n - 1; f++)
+        if (*f == '/' || *f == '\\')
+            l = (size_t)(s + n - 1 - (f + 1));
+    const char* base = s + n - 1 - l;
+    return (l == 10 && memcmp(base, "labels.inc", 10) == 0) ||
+           (l == 9 && memcmp(base, "macro.inc", 9) == 0);
+}
+
+/* the text, and a mark at the current code position */
+static void keep(struct aspsx* a, const char* s, size_t n) {
+    struct gas_pass* g = &a->gas;
+
+    if (g->ntext == g->cap) {
+        g->cap = g->cap ? 2 * g->cap : 64;
+        g->text = xrealloc(g->text, g->cap * sizeof *g->text);
+        g->skip = xrealloc(g->skip, g->cap * sizeof *g->skip);
+        g->sect = xrealloc(g->sect, g->cap * sizeof *g->sect);
+    }
+    char* t = xrealloc(NULL, n + 1);
+    memcpy(t, s, n);
+    t[n] = 0;
+    if (a->code_ptr >= a->v->spill_at || a->tmp_ptr >= a->v->spill_at)
+        spill_buffers(a);
+    uint8_t* r = a->tmp + a->tmp_ptr;
+    uint32_t k = g->ntext;
+    r[0] = GAS_TMP_TEXT;
+    r[1] = (uint8_t)a->code_ptr;
+    r[2] = (uint8_t)(a->code_ptr >> 8);
+    for (int i = 0; i < 4; i++)
+        r[3 + i] = (uint8_t)(k >> (8 * i));
+    a->tmp_ptr += 7;
+    g->any = true;
+    g->skip[g->ntext] = 0;
+    g->sect[g->ntext] = 0;
+    g->text[g->ntext++] = t;
+}
+
+/* .align after pass-through text (which may switch sections itself):
+ * ASPSX's padding assumes the text adds no bytes, so GNU as aligns. */
+void gas_align(struct aspsx* a, uint32_t step, uint32_t pad) {
+    char t[32];
+
+    if (!a->gas.on || !a->gas.any)
+        return;
+    snprintf(t, sizeof t, "\t.balign\t%lu", (unsigned long)step);
+    keep(a, t, strlen(t));
+    a->gas.skip[a->gas.ntext - 1] = pad;
+    a->gas.sect[a->gas.ntext - 1] = lnk_id(a, a->sect_sym[a->cur_sect]);
+}
+
+/* `s`: a raw source line (no line end). True when it is taken out of the
+ * assembly: kept as pass-through text, or dropped (cc1's wrapper function
+ * around an include-asm block, as maspsx drops it). */
+
+bool gas_source_line(struct aspsx* a, const char* s, size_t n) {
+    struct gas_pass* g = &a->gas;
+    const char* b = s;
+    size_t m = n;
+
+    if (n && s[0] == 0x1A)
+        return false;
+    while (m && blank(*b))
+        b++, m--;
+    while (m && (blank(b[m - 1]) || b[m - 1] == '\r'))
+        m--;
+    if (m == 4 && memcmp(b, "#APP", 4) == 0) {
+        g->in_app = true;
+        return true;
+    }
+    if (g->in_app) {
+        if (m == 7 && memcmp(b, "#NO_APP", 7) == 0)
+            g->in_app = false;
+        else
+            keep(a, s, n);
+        return true;
+    }
+    if (ends_with(b, m, "# maspsx-keep") || labels_include(b, m)) {
+        keep(a, s, n);
+        return true;
+    }
+    if (g->in_hack) {
+        if (word_then(b, m, ".end", HACK))
+            g->in_hack = false;
+        return true;
+    }
+    if (word_then(b, m, ".ent", HACK)) {
+        g->in_hack = true;
+        return true;
+    }
+    return word_then(b, m, ".globl", HACK);
+}
+
+/* the LNK object */
+
+enum {
+    R_16 = 1,
+    R_32 = 2,
+    R_26 = 4,
+    R_HI16 = 5,
+    R_LO16 = 6,
+    R_GPREL16 = 7,
+    R_PC16 = 10
+};
+enum { MAX_NODES = 512, MAX_TERMS = 16 };
+
+struct gsec {
+    uint16_t id;
+    char name[260];
+    const char* kind; /* the name without a -s group prefix */
+    bool nobits;
+    uint8_t* data;
+    size_t len, cap;
+    size_t base; /* patch offsets count from here */
+};
+
+struct gsym {
+    uint16_t id;
+    char kind; /* 'd' XDEF, 'r' XREF, 'c' XBSS */
+    uint16_t sect;
+    uint32_t val;
+    char name[256];
+};
+
+struct patch {
+    size_t at; /* record offset in the object */
+    int sect;
+    uint8_t type;
+    uint32_t off;
+    const uint8_t* expr;
+};
+
+struct key {      /* a relocation target */
+    bool is_sect; /* section (index into sects) or symbol */
+    int idx;
+};
+
+struct reloc {
+    uint8_t type;
+    uint32_t off;
+    struct key k;
+    int64_t a;
+    int lo;       /* HI16: index of its LO16 */
+    int hi_label; /* HI16 written at its LO16 through a label */
+};
+
+struct chunk { /* a run of one section in stream order */
+    int sect;  /* -1: pass-through text */
+    uint32_t start, end, text;
+    uint32_t marks; /* pass-through blocks before it */
+};
+
+struct ev { /* a label or relocation at an offset of a chunk */
+    int chunk;
+    uint32_t off;
+    int kind; /* EV_* */
+    size_t seq;
+    char* label;
+    int sect;
+    size_t rel;
+};
+
+enum { EV_LABEL, EV_RELOC, EV_BRANCH };
+
+struct enode {
+    uint8_t op;
+    uint16_t id;
+    uint32_t c;
+    int right, left;
+};
+
+struct lin {
+    int n;
+    struct {
+        uint8_t kind;
+        uint16_t id;
+        int64_t c;
+    } t[MAX_TERMS];
+    int64_t k;
+};
+
+struct gctx {
+    struct aspsx* a;
+    jmp_buf fail;
+    char msg[600];
+    const uint8_t* b;
+    size_t len;
+    struct gsec* sects;
+    int nsects;
+    struct gsym* syms;
+    int nsyms;
+    struct patch* patches;
+    size_t npatches;
+    struct reloc** rel; /* per section, in lnk2elf's order */
+    size_t* nrel;
+    struct chunk* chunks;
+    size_t nchunks;
+    struct ev* ev;
+    size_t nev, capev;
+    struct enode nodes[MAX_NODES];
+    int nnodes;
+    FILE* out;
+};
+
+static _Noreturn void fail(struct gctx* g, const char* fmt, ...) {
+    va_list ap;
+    va_start(ap, fmt);
+    vsnprintf(g->msg, sizeof g->msg, fmt, ap);
+    va_end(ap);
+    longjmp(g->fail, 1);
+}
+
+static void* grow(void* p, size_t n, size_t* cap, size_t size) {
+    if (n < *cap)
+        return p;
+    *cap = *cap ? 2 * *cap : 16;
+    return xrealloc(p, *cap * size);
+}
+
+static uint16_t rd16(struct gctx* g, size_t p) {
+    if (p + 2 > g->len)
+        fail(g, "object truncated");
+    return (uint16_t)(g->b[p] | g->b[p + 1] << 8);
+}
+
+static uint32_t rd32(struct gctx* g, size_t p) {
+    return rd16(g, p) | (uint32_t)rd16(g, p + 2) << 16;
+}
+
+static size_t pstr(struct gctx* g, size_t p, char* out) {
+    if (p >= g->len || p + 1 + g->b[p] > g->len)
+        fail(g, "object truncated");
+    memcpy(out, g->b + p + 1, g->b[p]);
+    out[g->b[p]] = 0;
+    return p + 1 + g->b[p];
+}
+
+static int sect_index(struct gctx* g, uint16_t id) {
+    for (int i = 0; i < g->nsects; i++)
+        if (g->sects[i].id == id)
+            return i;
+    return -1;
+}
+
+static int sym_index(struct gctx* g, uint16_t id) {
+    for (int i = g->nsyms - 1; i >= 0; i--)
+        if (g->syms[i].id == id)
+            return i;
+    return -1;
+}
+
+/* expression trees: operator, right, left */
+static int parse_expr(struct gctx* g, size_t* pp) {
+    size_t p = *pp;
+    if (p >= g->len)
+        fail(g, "object truncated");
+    if (g->nnodes == MAX_NODES)
+        fail(g, "expression too large at file offset %#zx", p);
+    int n = g->nnodes++;
+    struct enode* e = &g->nodes[n];
+    e->op = g->b[p++];
+    if (e->op == 0) {
+        e->c = rd32(g, p);
+        p += 4;
+    } else if (e->op == 2 || e->op == 4 || e->op == 0x0C || e->op == 0x16) {
+        e->id = rd16(g, p);
+        p += 2;
+    } else if (e->op > 0x1E) {
+        int r = parse_expr(g, &p);
+        int l = parse_expr(g, &p);
+        g->nodes[n].right = r;
+        g->nodes[n].left = l;
+    } else {
+        fail(g, "expression opcode %02Xh at file offset %#zx", e->op, p - 1);
+    }
+    *pp = p;
+    return n;
+}
+
+static const char* op_name(uint8_t op) {
+    static const char* const names[] = {
+        "+", "-", "*", "/", "&", "|", "^", "<<", ">>", "%"};
+    return op >= 0x2C && op <= 0x3E && !(op & 1) ? names[(op - 0x2C) / 2]
+                                                 : NULL;
+}
+
+static void cat(char* buf, size_t size, const char* fmt, ...) {
+    size_t l = strlen(buf);
+    va_list ap;
+    if (l + 1 >= size)
+        return;
+    va_start(ap, fmt);
+    vsnprintf(buf + l, size - l, fmt, ap);
+    va_end(ap);
+}
+
+/* an expression as lnk2elf shows it */
+static void show(struct gctx* g, int n, char* buf, size_t size) {
+    static const char* const leaf[] = {
+        [2] = "sym", [4] = "sec", [0x0C] = "secstart", [0x16] = "secend"};
+    const struct enode* e = &g->nodes[n];
+    const char* o = op_name(e->op);
+
+    if (e->op == 0) {
+        cat(buf, size, "%#x", (unsigned)e->c);
+    } else if (e->op <= 0x1E) {
+        cat(buf, size, "%s(%u)", leaf[e->op], e->id);
+    } else {
+        cat(buf, size, "(");
+        show(g, e->left, buf, size);
+        if (o)
+            cat(buf, size, " %s ", o);
+        else
+            cat(buf, size, " op%02X ", e->op);
+        show(g, e->right, buf, size);
+        cat(buf, size, ")");
+    }
+}
+
+static void lin_add(
+    struct gctx* g, struct lin* r, uint8_t kind, uint16_t id, int64_t c) {
+    for (int i = 0; i < r->n; i++) {
+        if (r->t[i].kind == kind && r->t[i].id == id) {
+            r->t[i].c += c;
+            if (r->t[i].c == 0)
+                r->t[i] = r->t[--r->n];
+            return;
+        }
+    }
+    if (c == 0)
+        return;
+    if (r->n == MAX_TERMS)
+        fail(g, "expression with too many symbols");
+    r->t[r->n].kind = kind;
+    r->t[r->n].id = id;
+    r->t[r->n].c = c;
+    r->n++;
+}
+
+/* `n` as a sum of atoms times coefficients plus a constant (lnk2elf's
+ * linear()); false when it is not one */
+static bool linear(struct gctx* g, int n, struct lin* r) {
+    const struct enode* e = &g->nodes[n];
+    struct lin ra, la;
+
+    r->n = 0;
+    r->k = 0;
+    if (e->op == 0) {
+        r->k = e->c;
+        return true;
+    }
+    if (e->op <= 0x1E) {
+        lin_add(g, r, e->op, e->id, 1);
+        return true;
+    }
+    if (!linear(g, e->right, &ra) || !linear(g, e->left, &la))
+        return false;
+    switch (e->op) {
+    case 0x2C:
+    case 0x2E: {
+        int64_t s = e->op == 0x2C ? 1 : -1;
+        *r = la;
+        for (int i = 0; i < ra.n; i++)
+            lin_add(g, r, ra.t[i].kind, ra.t[i].id, s * ra.t[i].c);
+        r->k = (int64_t)((uint64_t)la.k + (uint64_t)(s * ra.k));
+        return true;
+    }
+    case 0x30:
+        if (ra.n == 0 || la.n == 0) {
+            const struct lin* t = ra.n == 0 ? &la : &ra;
+            int64_t f = ra.n == 0 ? ra.k : la.k;
+            for (int i = 0; i < t->n; i++)
+                lin_add(g, r, t->t[i].kind, t->t[i].id, t->t[i].c * f);
+            r->k = (int64_t)((uint64_t)la.k * (uint64_t)ra.k);
+            return true;
+        }
+        return false;
+    }
+    if (ra.n || la.n)
+        return false;
+    uint64_t lv = (uint64_t)la.k & 0xFFFFFFFF, rv = (uint64_t)ra.k & 0xFFFFFFFF;
+    switch (e->op) {
+    case 0x32:
+        if (!rv)
+            return false;
+        r->k = (int64_t)(lv / rv);
+        return true;
+    case 0x3E:
+        if (!rv)
+            return false;
+        r->k = (int64_t)(lv % rv);
+        return true;
+    case 0x34:
+        r->k = (int64_t)(lv & rv);
+        return true;
+    case 0x36:
+        r->k = (int64_t)(lv | rv);
+        return true;
+    case 0x38:
+        r->k = (int64_t)(lv ^ rv);
+        return true;
+    case 0x3A:
+        r->k = rv < 32 ? (int64_t)(lv << rv) : 0;
+        return true;
+    case 0x3C:
+        r->k = rv < 32 ? (int64_t)(lv >> rv) : 0;
+        return true;
+    }
+    return false;
+}
+
+/* floor(v / 2^s), as Python's >> */
+static int64_t shr(int64_t v, int s) {
+    return v >= 0 ? v >> s : -((-v - 1) >> s) - 1;
+}
+
+static void put16le(uint8_t* p, uint32_t v) {
+    p[0] = (uint8_t)v;
+    p[1] = (uint8_t)(v >> 8);
+}
+static void put32le(uint8_t* p, uint32_t v) {
+    put16le(p, v);
+    put16le(p + 2, v >> 16);
+}
+static uint32_t get32le(const uint8_t* p) {
+    return p[0] | p[1] << 8 | p[2] << 16 | (uint32_t)p[3] << 24;
+}
+
+/* reading */
+
+static void sect_append(
+    struct gsec* s, const uint8_t* p, uint8_t fill, size_t n) {
+    if (s->len + n > s->cap) {
+        while (s->len + n > s->cap)
+            s->cap = s->cap ? 2 * s->cap : 1024;
+        s->data = xrealloc(s->data, s->cap);
+    }
+    if (p)
+        memcpy(s->data + s->len, p, n);
+    else
+        memset(s->data + s->len, fill, n);
+    s->len += n;
+}
+
+static size_t debug_len(struct gctx* g, size_t p, uint8_t t) {
+    switch (t) {
+    case 0x32:
+    case 0x3C:
+        return 2;
+    case 0x34:
+        return 3;
+    case 0x36:
+        return 4;
+    case 0x38:
+        return 6;
+    case 0x3A:
+        return 8;
+    case 0x4C:
+    case 0x4E:
+    case 0x50:
+        return 10;
+    case 0x4A:
+        return 28 + 1 + (size_t)rd16(g, p + 28) % 256;
+    case 0x52:
+        return 14 + 1 + (size_t)rd16(g, p + 14) % 256;
+    case 0x54: {
+        size_t n = 16 + 4 * (size_t)rd16(g, p + 14);
+        n += 1 + rd16(g, p + n) % 256;
+        n += 1 + rd16(g, p + n) % 256;
+        return n;
+    }
+    }
+    return 0;
+}
+
+static void new_chunk(struct gctx* g, size_t* cap, int sect, uint32_t start,
+                      uint32_t text, uint32_t marks) {
+    g->chunks = grow(g->chunks, g->nchunks, cap, sizeof *g->chunks);
+    g->chunks[g->nchunks++] = (struct chunk){sect, start, start, text, marks};
+}
+
+static void read_object(struct gctx* g) {
+    size_t p = 6, capsect = 0, capsym = 0, cappatch = 0, capchunk = 0;
+    int cur = -1;
+    uint32_t marks = 0;
+    struct {
+        uint16_t id;
+        char name[256];
+    } groups[16];
+    int ngroups = 0;
+
+    if (g->len < 6 || memcmp(g->b, "LNK\2", 4) != 0)
+        fail(g, "not a LNK version 2 object");
+    for (;;) {
+        if (p >= g->len)
+            fail(g, "no end record");
+        size_t at = p;
+        uint8_t t = g->b[p++];
+        struct gsec* s = cur >= 0 ? &g->sects[cur] : NULL;
+        if ((t == 0x02 || t == 0x08 || t == 0x0A || t == 0x3E) && !s)
+            fail(g,
+                 "record at file offset %#zx: data before any section switch",
+                 at);
+        switch (t) {
+        case 0x00:
+            if (cur >= 0)
+                g->chunks[g->nchunks - 1].end = (uint32_t)g->sects[cur].len;
+            return;
+        case 0x02: {
+            uint16_t n = rd16(g, p);
+            if (p + 2 + n > g->len)
+                fail(g, "object truncated");
+            s->base = s->len;
+            sect_append(s, g->b + p + 2, 0, n);
+            p += 2 + n;
+            break;
+        }
+        case 0x06: {
+            int k = sect_index(g, rd16(g, p));
+            if (k < 0)
+                fail(g,
+                     "record at file offset %#zx: switch to unknown section id "
+                     "%u",
+                     at, rd16(g, p));
+            p += 2;
+            if (cur >= 0)
+                g->chunks[g->nchunks - 1].end = (uint32_t)g->sects[cur].len;
+            cur = k;
+            new_chunk(g, &capchunk, cur, (uint32_t)g->sects[cur].len, 0, marks);
+            break;
+        }
+        case 0x08:
+            sect_append(s, NULL, 0, rd32(g, p));
+            p += 4;
+            break;
+        case 0x0A: {
+            g->patches =
+                grow(g->patches, g->npatches, &cappatch, sizeof *g->patches);
+            struct patch* q = &g->patches[g->npatches++];
+            q->at = at;
+            q->sect = cur;
+            q->type = g->b[p];
+            q->off = (uint32_t)(s->base + rd16(g, p + 1));
+            q->expr = g->b + p + 3;
+            p += 3;
+            g->nnodes = 0;
+            parse_expr(g, &p);
+            break;
+        }
+        case 0x0C:
+        case 0x0E:
+        case 0x30: {
+            g->syms = grow(g->syms, (size_t)g->nsyms, &capsym, sizeof *g->syms);
+            struct gsym* y = &g->syms[g->nsyms++];
+            memset(y, 0, sizeof *y);
+            y->id = rd16(g, p);
+            if (t == 0x0E) {
+                y->kind = 'r';
+                p = pstr(g, p + 2, y->name);
+            } else {
+                y->kind = t == 0x0C ? 'd' : 'c';
+                y->sect = rd16(g, p + 2);
+                y->val = rd32(g, p + 4);
+                p = pstr(g, p + 8, y->name);
+                if (t == 0x0C && y->sect && sect_index(g, y->sect) < 0)
+                    fail(g,
+                         "record at file offset %#zx: XDEF %s: unknown section "
+                         "id %u",
+                         at, y->name, y->sect);
+            }
+            break;
+        }
+        case 0x10: {
+            g->sects =
+                grow(g->sects, (size_t)g->nsects, &capsect, sizeof *g->sects);
+            struct gsec* n = &g->sects[g->nsects];
+            memset(n, 0, sizeof *n);
+            n->id = rd16(g, p);
+            uint16_t grp = rd16(g, p + 2);
+            if (sect_index(g, n->id) >= 0)
+                fail(g,
+                     "record at file offset %#zx: section id %u defined twice",
+                     at, n->id);
+            p = pstr(g, p + 5, n->name);
+            n->kind = n->name;
+            for (int i = 0; i < ngroups; i++) {
+                size_t l = strlen(groups[i].name);
+                if (groups[i].id == grp &&
+                    strncmp(n->name, groups[i].name, l) == 0 &&
+                    n->name[l] == '.')
+                    n->kind = n->name + l;
+            }
+            n->nobits =
+                !strcmp(n->kind, ".bss") || !strcmp(n->kind, ".sbss") ||
+                !strncmp(n->kind, ".bss.", 5) || !strncmp(n->kind, ".sbss.", 6);
+            g->nsects++;
+            break;
+        }
+        case 0x12: {
+            char name[256];
+            p = pstr(g, p + 6, name); /* locals: from the symbol table */
+            break;
+        }
+        case 0x14:
+            if (ngroups == 16)
+                fail(g, "too many groups");
+            groups[ngroups].id = rd16(g, p);
+            p = pstr(g, p + 3, groups[ngroups++].name);
+            break;
+        case 0x1C: {
+            char name[256];
+            p = pstr(g, p + 2, name);
+            break;
+        }
+        case 0x2E:
+            p++;
+            break;
+        case 0x3E: {
+            struct lin l;
+            g->nnodes = 0;
+            int e = parse_expr(g, &p);
+            if (!linear(g, e, &l) || l.n)
+                fail(g,
+                     "record at file offset %#zx: fill value is not a constant",
+                     at);
+            sect_append(s, NULL, (uint8_t)l.k, rd32(g, p));
+            p += 4;
+            break;
+        }
+        case GAS_LNK_TEXT:
+            if (cur >= 0)
+                g->chunks[g->nchunks - 1].end = (uint32_t)g->sects[cur].len;
+            new_chunk(g, &capchunk, -1, 0, rd32(g, p), marks);
+            marks++;
+            p += 4;
+            if (cur >= 0)
+                new_chunk(
+                    g, &capchunk, cur, (uint32_t)g->sects[cur].len, 0, marks);
+            break;
+        default: {
+            size_t n = debug_len(g, p, t); /* debug information: skipped */
+            if (!n)
+                fail(g, "unknown record type %02Xh at file offset %#zx", t, at);
+            p += n;
+            break;
+        }
+        }
+    }
+}
+
+/* patches to relocations (lnk2elf: convert_patch) */
+
+static bool gp_section(const struct gsec* s) {
+    return !strcmp(s->name, ".sdata") || !strcmp(s->name, ".sbss");
+}
+
+static void field(struct gctx* g, const struct patch* q, const char* what,
+                  uint32_t off, int size) {
+    const struct gsec* s = &g->sects[q->sect];
+    if (off + (uint32_t)size > s->len)
+        fail(g, "%s: outside the section data", what);
+    if (s->nobits)
+        fail(g, "%s: in a bss section", what);
+}
+
+static void apply_const(
+    struct gctx* g, const struct patch* q, const char* what, int64_t v64) {
+    uint8_t* d = g->sects[q->sect].data + q->off;
+    uint32_t v = (uint32_t)v64;
+
+    switch (q->type) {
+    case 0x10:
+        field(g, q, what, q->off, 4);
+        put32le(d, v);
+        break;
+    case 0x1A:
+    case 0x1C:
+    case 0x1E:
+    case 0x54:
+        field(g, q, what, q->off, 2);
+        put16le(d, v);
+        break;
+    case 0x52:
+        field(g, q, what, q->off, 2);
+        put16le(d, (uint32_t)(((uint64_t)v + 0x8000) >> 16));
+        break;
+    case 0x02:
+        field(g, q, what, q->off, 1);
+        *d = (uint8_t)v;
+        break;
+    case 0x4A:
+        field(g, q, what, q->off, 4);
+        put32le(d, get32le(d) | (v & 0x0FFFFFFF) >> 2);
+        break;
+    default:
+        fail(g, "%s: unknown patch type", what);
+    }
+}
+
+static struct key atom_key(
+    struct gctx* g, const char* what, uint8_t kind, uint16_t id) {
+    int k;
+    if (kind == 4 || kind == 2) {
+        if ((k = sect_index(g, id)) >= 0)
+            return (struct key){true, k};
+        if (kind == 4)
+            fail(g, "%s: section base of unknown id %u", what, id);
+        if ((k = sym_index(g, id)) < 0)
+            fail(g, "%s: reference to undefined symbol id %u", what, id);
+        return (struct key){false, k};
+    }
+    fail(g, "%s: %s(%u) has no ELF relocation", what,
+         kind == 0x0C ? "secstart" : "secend", id);
+}
+
+static void add_reloc(struct gctx* g, const struct patch* q, const char* what,
+                      uint8_t type, struct key k, int64_t a, size_t* cap) {
+    uint8_t* d = g->sects[q->sect].data + q->off;
+    uint32_t f;
+
+    field(g, q, what, q->off, type == R_32 || type == R_26 ? 4 : 2);
+    switch (type) {
+    case R_32:
+        put32le(d, (uint32_t)a);
+        break;
+    case R_26:
+        if (q->off % 4)
+            fail(g, "%s: instruction relocation not word aligned", what);
+        if (a % 4 || a < 0 || a >= 1 << 28)
+            fail(g, "%s: jump addend not expressible", what);
+        put32le(d, (get32le(d) & 0xFC000000) | (uint32_t)(a >> 2));
+        break;
+    default:
+        if (type != R_16 && q->off % 4)
+            fail(g, "%s: instruction relocation not word aligned", what);
+        if (type == R_HI16) {
+            f = (uint32_t)shr(a + 0x8000, 16);
+        } else if (type == R_PC16) {
+            if (a < -0x20000 || a >= 0x20000)
+                fail(g, "%s: branch addend out of range", what);
+            f = (uint32_t)shr(a, 2);
+        } else if (type == R_LO16) {
+            f = (uint32_t)a;
+        } else {
+            if (a < -0x8000 || a > 0xFFFF)
+                fail(g, "%s: addend does not fit in 16 bits", what);
+            f = (uint32_t)a;
+        }
+        put16le(d, f & 0xFFFF);
+        break;
+    }
+    struct reloc** r = &g->rel[q->sect];
+    size_t* n = &g->nrel[q->sect];
+    *r = grow(*r, *n, cap, sizeof **r);
+    (*r)[(*n)++] = (struct reloc){type, q->off, k, a, -1, -1};
+}
+
+static void branch(struct gctx* g, const struct patch* q, const char* what,
+                   int root, size_t* cap) {
+    struct lin div, num, all;
+    const struct enode* e = &g->nodes[root];
+
+    if (!linear(g, e->right, &div) || !linear(g, e->left, &num) || div.n ||
+        div.k != 4)
+        fail(g, "%s: no ELF equivalent", what);
+    int here = -1;
+    for (int i = 0; i < num.n; i++)
+        if (num.t[i].kind == 4 && num.t[i].id == g->sects[q->sect].id)
+            here = i;
+    if (here < 0) {
+        if (num.n)
+            fail(g, "%s: no ELF equivalent", what);
+        linear(g, root, &all);
+        apply_const(g, q, what, all.k);
+        return;
+    }
+    if (num.t[here].c != -1)
+        fail(g, "%s: no ELF equivalent", what);
+    num.t[here] = num.t[--num.n];
+    if (num.n != 1 || num.t[0].c != 1)
+        fail(g, "%s: no ELF equivalent", what);
+    int64_t t = num.k + q->off + 4, a = t - 4;
+    if (a % 4)
+        fail(g, "%s: branch target not a multiple of 4", what);
+    add_reloc(g, q, what, R_PC16, atom_key(g, what, num.t[0].kind, num.t[0].id),
+              a, cap);
+}
+
+static void convert_patch(struct gctx* g, const struct patch* q, size_t* cap) {
+    char what[400];
+    struct lin l;
+    size_t p = (size_t)(q->expr - g->b);
+
+    g->nnodes = 0;
+    int root = parse_expr(g, &p);
+    snprintf(what, sizeof what,
+             "record at file offset %#zx: patch type %02Xh at %s+%#x, "
+             "expression ",
+             q->at, q->type, g->sects[q->sect].name, (unsigned)q->off);
+    show(g, root, what, sizeof what);
+    if ((q->type == 0x1A || q->type == 0x1C || q->type == 0x1E) &&
+        g->nodes[root].op == 0x32) {
+        branch(g, q, what, root, cap);
+        return;
+    }
+    if (!linear(g, root, &l))
+        fail(g, "%s: not symbol + constant", what);
+    if (l.n == 0) {
+        apply_const(g, q, what, l.k);
+        return;
+    }
+    for (int i = 0; i < l.n; i++) {
+        if (l.t[i].kind != 0x0C)
+            continue;
+        if ((q->type != 0x1A && q->type != 0x1E) || l.n != 2 || l.t[i].c != -1)
+            fail(g, "%s: no ELF equivalent", what);
+        int gs = sect_index(g, l.t[i].id);
+        if (gs < 0 || !gp_section(&g->sects[gs]))
+            fail(g, "%s: relative to a section that is not the $gp base", what);
+        int o = 1 - i;
+        if (l.t[o].c != 1)
+            fail(g, "%s: no ELF equivalent", what);
+        add_reloc(g, q, what, R_GPREL16,
+                  atom_key(g, what, l.t[o].kind, l.t[o].id), l.k, cap);
+        return;
+    }
+    if (l.n != 1 || l.t[0].c != 1)
+        fail(g, "%s: not symbol + constant", what);
+    uint8_t type;
+    switch (q->type) {
+    case 0x10:
+        type = R_32;
+        break;
+    case 0x4A:
+        type = R_26;
+        break;
+    case 0x52:
+        type = R_HI16;
+        break;
+    case 0x54:
+        type = R_LO16;
+        break;
+    case 0x1A:
+    case 0x1C:
+    case 0x1E:
+        type = R_16;
+        break;
+    default:
+        fail(g, "%s: patch type has no ELF relocation", what);
+    }
+    add_reloc(
+        g, q, what, type, atom_key(g, what, l.t[0].kind, l.t[0].id), l.k, cap);
+}
+
+static bool same_key(struct key x, struct key y) {
+    return x.is_sect == y.is_sect && x.idx == y.idx;
+}
+
+/* lnk2elf order_relocs: each HI16 just before its LO16 (the first later
+ * LO16 of the same target whose addend agrees in the low half, else the
+ * first such LO16 at all) */
+static void order_relocs(struct gctx* g, int s) {
+    struct reloc* r = g->rel[s];
+    size_t n = g->nrel[s], k = 0;
+    struct reloc* out = xrealloc(NULL, (n ? n : 1) * sizeof *out);
+    int* lo = xrealloc(NULL, (n ? n : 1) * sizeof *lo);
+
+    for (size_t i = 0; i < n; i++) {
+        lo[i] = -1;
+        if (r[i].type != R_HI16)
+            continue;
+        int first = -1;
+        for (size_t j = 0; j < n && (lo[i] < 0); j++) {
+            if (r[j].type != R_LO16 || !same_key(r[j].k, r[i].k) ||
+                ((r[j].a - r[i].a) % 0x10000 + 0x10000) % 0x10000)
+                continue;
+            if (first < 0)
+                first = (int)j;
+            if (j > i)
+                lo[i] = (int)j;
+        }
+        if (lo[i] < 0)
+            lo[i] = first;
+        if (lo[i] < 0)
+            fail(g, "HI16 patch at %s+%#x has no LO16 of the same target",
+                 g->sects[s].name, (unsigned)r[i].off);
+    }
+    for (size_t j = 0; j < n; j++) {
+        if (r[j].type == R_HI16)
+            continue;
+        size_t lo_at = k;
+        for (size_t i = 0; i < n; i++)
+            if (r[i].type == R_HI16 && lo[i] == (int)j)
+                out[k++] = r[i];
+        out[k] = r[j];
+        for (size_t i = lo_at; i < k; i++)
+            out[i].lo = (int)k;
+        k++;
+    }
+    memcpy(r, out, n * sizeof *out);
+    free(out);
+    free(lo);
+}
+
+/* writing */
+
+/* The chunk an offset of section `s` is written in: the first one holding
+ * it with `marks` pass-through blocks before it (any, for -1), else the
+ * last one ending at it; -1 when there is none. */
+static int place(struct gctx* g, int s, uint32_t off, int64_t marks) {
+    for (int pass = marks < 0; pass < 2; pass++) {
+        int at_end = -1;
+        for (size_t i = 0; i < g->nchunks; i++) {
+            const struct chunk* c = &g->chunks[i];
+            if (c->sect != s || (pass == 0 && c->marks != marks))
+                continue;
+            if (c->start <= off && off < c->end)
+                return (int)i;
+            if (c->end == off)
+                at_end = (int)i;
+        }
+        if (at_end >= 0)
+            return at_end;
+    }
+    return -1;
+}
+
+static void add_ev(struct gctx* g, int chunk, uint32_t off, int kind,
+                   const char* label, int sect, size_t rel) {
+    char* l = NULL;
+    if (label) {
+        size_t n = strlen(label) + 1;
+        l = memcpy(xrealloc(NULL, n), label, n);
+    }
+    g->ev = grow(g->ev, g->nev, &g->capev, sizeof *g->ev);
+    g->ev[g->nev] = (struct ev){chunk, off, kind, g->nev, l, sect, rel};
+    g->nev++;
+}
+
+static void add_label(
+    struct gctx* g, int chunk, uint32_t off, const char* name) {
+    add_ev(g, chunk, off, EV_LABEL, name, -1, 0);
+}
+
+/* by chunk, offset, labels before relocations, then in order */
+static int ev_cmp(const void* x, const void* y) {
+    const struct ev *a = x, *b = y;
+    if (a->chunk != b->chunk)
+        return a->chunk < b->chunk ? -1 : 1;
+    if (a->off != b->off)
+        return a->off < b->off ? -1 : 1;
+    if (a->kind != b->kind)
+        return a->kind < b->kind ? -1 : 1;
+    return a->seq < b->seq ? -1 : a->seq > b->seq;
+}
+
+static const char* rname(uint8_t t) {
+    switch (t) {
+    case R_16:
+        return "R_MIPS_16";
+    case R_32:
+        return "R_MIPS_32";
+    case R_26:
+        return "R_MIPS_26";
+    case R_HI16:
+        return "R_MIPS_HI16";
+    case R_LO16:
+        return "R_MIPS_LO16";
+    case R_GPREL16:
+        return "R_MIPS_GPREL16";
+    }
+    return "R_MIPS_PC16";
+}
+
+static void sect_directive(struct gctx* g, const struct gsec* s, bool first) {
+    const char *n = strcmp(s->name, ".rdata") ? s->name : ".rodata",
+               *k = s->kind;
+    if (!strcmp(n, ".text") || !strcmp(n, ".data"))
+        fprintf(g->out, "\t%s\n", n);
+    else if (!strcmp(n, ".rodata") || !strcmp(n, ".sdata") ||
+             !strcmp(n, ".sbss") || !strcmp(n, ".bss"))
+        fprintf(g->out, "\t.section\t%s\n", n);
+    else
+        fprintf(g->out, "\t.section\t%s,\"%s\",@%s\n", n,
+                !strcmp(k, ".text") || !strncmp(k, ".text.", 6) ? "ax"
+                : !strcmp(k, ".rdata") || !strcmp(k, ".rodata") ||
+                        !strncmp(k, ".rodata.", 8) || !strncmp(k, ".rdata.", 7)
+                    ? "a"
+                    : "aw",
+                s->nobits ? "nobits" : "progbits");
+    if (first) /* 4, as lnk2elf / PSYLINK */
+        fputs("\t.balign\t4\n", g->out);
+    fputs("\t.align\t0\n", g->out); /* no automatic alignment of data */
+}
+
+/* A relocation against a section is written against a label at its
+ * target (its offset, for a branch the place it reaches): GNU as puts the
+ * label's section offset in place, so pass-through bytes before it count.
+ * Outside the section: the label at its start plus the addend. */
+static bool target_in(
+    const struct gctx* g, const struct reloc* r, uint32_t* off) {
+    int64_t v = r->type == R_PC16 ? r->a + 4 : r->a;
+    *off = 0;
+    if (v < 0 || (uint64_t)v > g->sects[r->k.idx].len)
+        return false;
+    *off = (uint32_t)v;
+    return true;
+}
+
+static void target_label(
+    char* buf, size_t size, const struct gsec* s, uint32_t off) {
+    snprintf(buf, size, ".L_aspsx_%u_%x", s->id, (unsigned)off);
+}
+
+/* the pass-through count of a label at `off` of section `s`, -1: none */
+static int64_t label_marks(const int64_t* marks_of, int s, uint32_t off) {
+    for (size_t i = 0; marks_of[2 * i] >= 0; i++)
+        if (marks_of[2 * i] == ((int64_t)s << 32 | off))
+            return marks_of[2 * i + 1];
+    return -1;
+}
+
+/* the label of section `s` at `off`, once */
+static void want_target(
+    struct gctx* g, int s, uint32_t off, const int64_t* marks_of) {
+    char buf[64];
+    struct gsec* t = &g->sects[s];
+
+    target_label(buf, sizeof buf, t, off);
+    for (size_t i = 0; i < g->nev; i++)
+        if (g->ev[i].kind == EV_LABEL && !strcmp(g->ev[i].label, buf))
+            return;
+    /* a symbol at the same place says on which side of pass-through text */
+    int c = place(g, s, off, label_marks(marks_of, s, off));
+    if (c < 0)
+        fail(g, "no place for %s+%#x", t->name, (unsigned)off);
+    add_label(g, c, off, buf);
+}
+
+static bool emitted_name(const char* n) {
+    return n[0] != '$' && !(n[0] == '.' && n[1] == 'L');
+}
+
+static void write_data(
+    struct gctx* g, const struct gsec* s, uint32_t from, uint32_t to) {
+    if (s->nobits) {
+        for (uint32_t i = from; i < to; i++)
+            if (s->data[i])
+                fail(g, "section %s: initialised data in a bss section",
+                     s->name);
+        if (to > from)
+            fprintf(g->out, "\t.space\t%u\n", (unsigned)(to - from));
+        return;
+    }
+    for (; to - from >= 4; from += 4)
+        fprintf(g->out, "\t.word\t0x%08X\n", (unsigned)get32le(s->data + from));
+    if (from < to) {
+        fprintf(g->out, "\t.byte\t");
+        for (; from < to; from++)
+            fprintf(
+                g->out, "0x%02X%s", s->data[from], from + 1 < to ? "," : "\n");
+    }
+}
+
+static void write_reloc(struct gctx* g, int s, const struct reloc* r) {
+    char pos[64], tgt[300];
+    uint8_t* d = g->sects[s].data + r->off;
+    uint32_t off;
+
+    if (r->type == R_HI16 && r->hi_label >= 0)
+        snprintf(pos, sizeof pos, ".L_aspsx_hi%d", r->hi_label);
+    else if (r->type == R_HI16)
+        snprintf(
+            pos, sizeof pos, ".+%u", (unsigned)(r->off - g->rel[s][r->lo].off));
+    else
+        snprintf(pos, sizeof pos, ".");
+    if (!r->k.is_sect) {
+        /* the addend stays in place (REL): GNU as keeps the field */
+        snprintf(tgt, sizeof tgt, "%s", g->syms[r->k.idx].name);
+    } else {
+        bool in = target_in(g, r, &off);
+        target_label(tgt, sizeof tgt, &g->sects[r->k.idx], off);
+        int64_t rest = !in ? r->a : r->type == R_PC16 ? -4 : 0;
+        if (rest)
+            cat(tgt, sizeof tgt, "%+lld", (long long)rest);
+        if (r->type == R_32)
+            put32le(d, 0);
+        else if (r->type == R_26)
+            put32le(d, get32le(d) & 0xFC000000);
+        else
+            put16le(d, 0);
+    }
+    fprintf(g->out, "\t.reloc\t%s, %s, %s\n", pos, rname(r->type), tgt);
+}
+
+/* The displacement of a branch word, or false when `w` is none. */
+static bool branch_word(uint32_t w, int32_t* disp) {
+    unsigned op = w >> 26, rs = w >> 21 & 31, rt = w >> 16 & 31;
+    bool b = (op >= 4 && op <= 7) ||
+             (op == 1 && (rt == 0 || rt == 1 || rt == 16 || rt == 17)) ||
+             (op >= 16 && op <= 19 && rs == 8);
+    *disp = (int16_t)(w & 0xFFFF) * 4;
+    return b;
+}
+
+/* Branches ASPSX resolved across pass-through text miss its bytes: those
+ * to a label on the other side of the text are written with their
+ * displacement as an expression of labels. Data words that decode as such
+ * a branch would be changed too; cc1 puts no data in code sections. */
+static void fix_branches(struct gctx* g, const int64_t* marks_of) {
+    char buf[64];
+    for (int s = 0; s < g->nsects; s++) {
+        const struct gsec* sec = &g->sects[s];
+        bool split = false;
+        uint32_t m = 0;
+        int first = -1;
+        if (sec->nobits)
+            continue;
+        for (size_t i = 0; i < g->nchunks; i++) {
+            if (g->chunks[i].sect != s)
+                continue;
+            if (first < 0)
+                m = g->chunks[i].marks;
+            split |= g->chunks[i].marks != m;
+            first = 0;
+        }
+        if (!split)
+            continue;
+        for (size_t ci = 0; ci < g->nchunks; ci++) {
+            const struct chunk* c = &g->chunks[ci];
+            if (c->sect != s)
+                continue;
+            for (uint32_t off = (c->start + 3) & ~3u; off + 4 <= c->end;
+                 off += 4) {
+                int32_t d;
+                bool rel = false;
+                if (!branch_word(get32le(sec->data + off), &d))
+                    continue;
+                for (size_t i = 0; i < g->nrel[s] && !rel; i++)
+                    rel = g->rel[s][i].off == off;
+                int64_t t = (int64_t)off + 4 + d;
+                if (rel || t < 0 || t > (int64_t)sec->len)
+                    continue;
+                int64_t lm = label_marks(marks_of, s, (uint32_t)t);
+                if (lm < 0 || lm == c->marks)
+                    continue;
+                want_target(g, s, (uint32_t)t, marks_of);
+                target_label(buf, sizeof buf, sec, (uint32_t)t);
+                add_ev(g, (int)ci, off, EV_BRANCH, buf, s, 0);
+            }
+        }
+    }
+}
+
+static bool label_symbol(const struct symbol* y) {
+    return (y->flags & SYM_LABEL) && !(y->flags & (SYM_XREF | SYM_COMM)) &&
+           ((y->flags & SYM_GLOBL) || emitted_name(y->name));
+}
+
+static void write_source(struct gctx* g) {
+    struct aspsx* a = g->a;
+    FILE* o = g->out;
+    char buf[64];
+    size_t capf = 0, nf = 0, nlab = 0, caplab = 0;
+    const struct symbol** funcs = NULL;
+    int64_t* marks_of =
+        NULL; /* (section << 32 | offset, marks) of labels, -1 */
+
+    fprintf(o,
+            "# GNU as source from aspsx --gas "
+            "(%s)\n\t.set\tnoreorder\n\t.set\tnoat\n",
+            a->src_name);
+    for (int i = 0; i < g->nsyms; i++) {
+        const struct gsym* y = &g->syms[i];
+        if (y->kind == 'd') {
+            fprintf(o, "\t.globl\t%s\n", y->name);
+            if (!y->sect)
+                fprintf(o, "\t%s = 0x%X\n", y->name, (unsigned)y->val);
+        } else if (y->kind == 'c') { /* lnk2elf's alignment */
+            uint32_t al = 1;
+            while (al < y->val && al < 16)
+                al <<= 1;
+            fprintf(o, "\t.comm\t%s,%u,%u\n", y->name, (unsigned)y->val,
+                    (unsigned)al);
+        }
+    }
+    /* labels: the global ones, every named local one (objdiff pairs
+     * symbols by name), and local constants the object lists */
+    for (int h = 0; h < 256; h++) {
+        for (const struct symbol* y = a->hash[h]; y; y = y->next) {
+            uint16_t f = y->flags;
+            if ((f & SYM_CONST) && !(f & (SYM_GLOBL | SYM_XREF | SYM_COMM)) &&
+                (f & 0x0310)) {
+                fprintf(o, "\t%s = 0x%X\n", y->name, (unsigned)y->value);
+                continue;
+            }
+            if (!(f & SYM_LABEL) || (f & (SYM_XREF | SYM_COMM)))
+                continue;
+            int s = sect_index(g, lnk_id(a, a->sect_sym[y->value >> 24]));
+            uint32_t off = y->value & 0xFFFFFF;
+            if (s < 0)
+                fail(g, "label %s in no section", y->name);
+            marks_of = grow(marks_of, 2 * nlab + 2, &caplab, sizeof *marks_of);
+            marks_of[2 * nlab] = (int64_t)s << 32 | off;
+            marks_of[2 * nlab + 1] = y->gas_mark;
+            nlab++;
+            if (!label_symbol(y))
+                continue;
+            int c = place(g, s, off, y->gas_mark);
+            if (c < 0)
+                fail(g, "no place for label %s", y->name);
+            add_label(g, c, off, y->name);
+        }
+    }
+    marks_of = grow(marks_of, 2 * nlab + 2, &caplab, sizeof *marks_of);
+    marks_of[2 * nlab] = -1;
+    /* functions: .type and .size, as GNU as makes them from .ent / .end */
+    for (uint16_t seg = a->func_first; seg && a->dbg_by_seg[seg];) {
+        const uint16_t* w = a->dbg_by_seg[seg]->w;
+        const struct symbol* y = sym_by_seg(a, w[FN_SYM]);
+        uint32_t start = w[FN_START] | (uint32_t)w[FN_START + 1] << 16;
+        uint32_t end = w[FN_END] | (uint32_t)w[FN_END + 1] << 16;
+        int s = sect_index(g, w[FN_SECT]), c, ce;
+        bool dup = false;
+        seg = w[F_NEXT];
+        if (!y || !label_symbol(y) || s < 0 || (y->value & 0xFFFFFF) != start ||
+            end < start || lnk_id(a, a->sect_sym[y->value >> 24]) != w[FN_SECT])
+            continue;
+        for (size_t i = 0; i < nf; i++)
+            dup |= funcs[i] == y;
+        /* the end: with no pass-through text after the start */
+        if (dup || (c = place(g, s, start, y->gas_mark)) < 0 ||
+            (ce = place(g, s, end, y->gas_mark)) < c ||
+            g->chunks[ce].marks != g->chunks[c].marks)
+            continue;
+        funcs = grow(funcs, nf, &capf, sizeof *funcs);
+        funcs[nf] = y;
+        snprintf(buf, sizeof buf, ".L_aspsx_fe%zu", nf);
+        add_label(g, ce, end, buf);
+        fprintf(o, "\t.type\t%s, @function\n", y->name);
+        nf++;
+    }
+    /* relocations at their fields (a HI16 at its LO16), their targets,
+     * and labels at HI16s written before a later LO16 */
+    int nhi = 0;
+    for (int s = 0; s < g->nsects; s++) {
+        for (size_t i = 0; i < g->nrel[s]; i++) {
+            struct reloc* r = &g->rel[s][i];
+            uint32_t off;
+            if (r->k.is_sect) {
+                target_in(g, r, &off);
+                want_target(g, r->k.idx, off, marks_of);
+            }
+            int c = place(g, s, r->off, -1), cl = c;
+            if (r->type == R_HI16) {
+                uint32_t lo = g->rel[s][r->lo].off;
+                cl = place(g, s, lo, -1);
+                if (r->off < lo) {
+                    r->hi_label = nhi++;
+                    snprintf(buf, sizeof buf, ".L_aspsx_hi%d", r->hi_label);
+                    add_label(g, c, r->off, buf);
+                } else if (c != cl) {
+                    fail(g,
+                         "HI16 at %s+%#x: its LO16 is earlier, in another part "
+                         "of the section",
+                         g->sects[s].name, (unsigned)r->off);
+                }
+            }
+            add_ev(g, cl, r->type == R_HI16 ? g->rel[s][r->lo].off : r->off,
+                   EV_RELOC, NULL, s, i);
+        }
+    }
+    fix_branches(g, marks_of);
+    qsort(g->ev, g->nev, sizeof *g->ev, ev_cmp);
+    int cur = -1; /* the section GNU as is in */
+    bool* started = xcalloc((size_t)g->nsects + 1);
+    bool after_text = false;
+    uint32_t* skip = xcalloc(((size_t)g->nsects + 1) * sizeof *skip);
+    size_t e = 0;
+    for (size_t ci = 0; ci < g->nchunks; ci++) {
+        const struct chunk* c = &g->chunks[ci];
+        if (c->sect < 0) {
+            uint16_t id = a->gas.sect[c->text];
+            if (id) { /* .balign: in its section, replacing the padding */
+                int si = sect_index(g, id);
+                sect_directive(g, &g->sects[si], false);
+                skip[si] += a->gas.skip[c->text];
+            }
+            fprintf(o, "%s\n", a->gas.text[c->text]);
+            after_text = true;
+            continue;
+        }
+        const struct gsec* s = &g->sects[c->sect];
+        uint32_t pos = c->start + skip[c->sect];
+        if (pos > c->end || (skip[c->sect] && e < g->nev &&
+                             g->ev[e].chunk == (int)ci && g->ev[e].off < pos))
+            fail(g, "section %s: .align padding split", s->name);
+        skip[c->sect] = 0;
+        if (c->end == c->start && (e == g->nev || g->ev[e].chunk != (int)ci))
+            continue;
+        if (after_text) /* the text may have changed these */
+            fputs("\t.set\tnoreorder\n\t.set\tnoat\n", o);
+        if (after_text || cur != c->sect)
+            sect_directive(g, s, c->start == 0 && !started[c->sect]);
+        started[c->sect] = true;
+        cur = c->sect;
+        after_text = false;
+        for (; e < g->nev && g->ev[e].chunk == (int)ci; e++) {
+            const struct ev* v = &g->ev[e];
+            write_data(g, s, pos, v->off);
+            pos = v->off > pos ? v->off : pos;
+            if (v->kind == EV_LABEL) {
+                fprintf(o, "%s:\n", v->label);
+            } else if (v->kind == EV_RELOC) {
+                write_reloc(g, v->sect, &g->rel[v->sect][v->rel]);
+            } else { /* GNU as works out the displacement */
+                fprintf(o, "\t.half\t(%s - . - 4) / 4\n\t.half\t0x%04X\n",
+                        v->label, (unsigned)(get32le(s->data + v->off) >> 16));
+                pos += 4;
+            }
+        }
+        write_data(g, s, pos, c->end);
+    }
+    for (size_t i = 0; i < nf; i++)
+        fprintf(o, "\t.size\t%s, .L_aspsx_fe%zu - %s\n", funcs[i]->name, i,
+                funcs[i]->name);
+    free(started);
+    free(skip);
+    free(funcs);
+    free(marks_of);
+}
+
+/* Translate the finished object (a->obj) into GNU as source in the -o
+ * file. False after an error (reported on stderr, no output left). */
+bool gas_write(struct aspsx* a) {
+    struct gctx* g = xcalloc(sizeof *g);
+    long n;
+    uint8_t* buf = NULL;
+    bool ok = true;
+
+    g->a = a;
+    fflush(a->obj);
+    if (fseek(a->obj, 0, SEEK_END) || (n = ftell(a->obj)) < 0 ||
+        fseek(a->obj, 0, SEEK_SET)) {
+        fprintf(stderr, "aspsx: --gas: cannot read the object\n");
+        free(g);
+        return false;
+    }
+    buf = xrealloc(NULL, (size_t)n + 1);
+    g->b = buf;
+    g->len = fread(buf, 1, (size_t)n, a->obj);
+    if (setjmp(g->fail) == 0) {
+        read_object(g);
+        g->rel = xcalloc((size_t)(g->nsects ? g->nsects : 1) * sizeof *g->rel);
+        g->nrel =
+            xcalloc((size_t)(g->nsects ? g->nsects : 1) * sizeof *g->nrel);
+        size_t* caps =
+            xcalloc((size_t)(g->nsects ? g->nsects : 1) * sizeof *caps);
+        for (size_t i = 0; i < g->npatches; i++)
+            convert_patch(g, &g->patches[i], &caps[g->patches[i].sect]);
+        free(caps);
+        for (int s = 0; s < g->nsects; s++)
+            order_relocs(g, s);
+        g->out = fopen(a->obj_name, "w");
+        if (!g->out)
+            fail(g, "cannot create %s", a->obj_name);
+        write_source(g);
+        if (fclose(g->out))
+            fail(g, "cannot write %s", a->obj_name);
+        g->out = NULL;
+    } else {
+        fprintf(stderr, "aspsx: --gas: %s\n", g->msg);
+        if (g->out)
+            fclose(g->out);
+        remove(a->obj_name);
+        ok = false;
+    }
+    for (int s = 0; s < g->nsects; s++) {
+        free(g->sects[s].data);
+        if (g->rel)
+            free(g->rel[s]);
+    }
+    for (size_t i = 0; i < g->nev; i++)
+        free(g->ev[i].label);
+    free(g->sects);
+    free(g->syms);
+    free(g->patches);
+    free(g->rel);
+    free(g->nrel);
+    free(g->chunks);
+    free(g->ev);
+    free(buf);
+    free(g);
+    return ok;
+}

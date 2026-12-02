@@ -1,0 +1,643 @@
+# ASPSX 2.21 names (tools/aspsx/names.py); messages and keyword handlers generated
+# -- messages (tools/aspsx/msgnames2.py)
+D_089CA	msg_insufficient_memory_for_	; "\r\nInsufficient memory for requested stack size"
+D_089F9	msg_null_code_pointer_called	; "\r\nNULL code pointer called\r\n"
+D_08A68	msg_processor_exception_d_pl	; "Processor exception %d - please report"
+D_08A8F	msg_eax_ebx_ecx_edx	; "EAX = % EBX = % ECX = % EDX = %\r\nESI = % EDI = % EBP = % E"
+D_08C3B	msg_error	; ") : Error : "
+D_08C48	msg_warning	; ") : Warning : "
+D_08C57	msg_command_line	; "(COMMAND LINE"
+D_08C65	msg_too_many_errors_assemble	; "\r\nToo many errors, assembler aborting...\r\n"
+D_08C90	msg_assembly_completed	; "\r\nAssembly completed.\r\n"
+D_08CA8	msg_error_s_from	; " error(s) from "
+D_08CB8	msg_lines_in	; " lines in "
+D_08CC3	msg_seconds	; " seconds\r\n"
+D_08CF6	msg_assembler_aborted_by_use	; "\r\nAssembler aborted by user\r\n"
+D_08D14	msg_dos_version_3_1	; "DOS version 3.1 or later required\r\n"
+D_08D38	msg_could_not_open_file	; "Could not open file '%s'"
+D_08D51	msg_unknown_option	; "Unknown option -"
+D_08D62	msg_no_source_file_specified	; "No source file specified"
+D_08D7B	msg_illegal_label	; "Illegal label"
+D_08D89	msg_no_closing_quote_on	; "No closing quote on string"
+D_08DA4	msg_illegal_character_c_d	; "Illegal character '%c' (%d) in input"
+D_08DC9	msg_op_code_not_recognised	; "Op-code not recognised"
+D_08DF3	msg_unexpected_end_of_line	; "Unexpected end of line"
+D_08E0A	msg_syntax_error_in_expressi	; "Syntax error in expression"
+D_08E71	msg_missing_closing_bracket_	; "Missing closing bracket in expression"
+D_08EBC	msg_division_by_zero	; "Division by zero"
+D_08EE1	msg_unexpected_characters_at	; "Unexpected characters at end of line"
+D_08F06	msg_expected_comma_after_ope	; "Expected comma after operand"
+D_08F23	msg_illegal_addressing_mode	; "Illegal addressing mode"
+D_08F52	msg_label_n_multiply_defined	; "Label '%n' multiply defined"
+D_08F6E	msg_statement_must_have_a	; "Statement must have a label"
+D_08FB1	msg_expression_must_evaluate	; "Expression must evaluate"
+D_08FCA	msg_illegal_value_l	; "Illegal value (%l)"
+D_08FDD	msg_out_of_memory_assembler	; "Out of memory, assembler aborting"
+D_08FFF	msg_end_of_file_reached	; "End of file reached without completion of %s construct"
+D_09083	msg_error_reading_file	; "Error reading file"
+D_09096	msg_error_closing_file	; "Error closing file"
+D_090E2	msg_error_writing_object_fil	; "Error writing object file"
+D_090FC	msg_no_corresponding_if	; "No corresponding '.if'"
+D_091F3	msg_error_could_not_delete	; "\r\nError : could not delete output file\r\n"
+D_0921C	msg_errors_during_pass_1	; "Errors during pass 1 - pass 2 aborted"
+D_092B4	msg_forward_reference_to_red	; "Forward reference to redefinable symbol"
+D_09345	msg_remainder_by_zero	; "Remainder by zero"
+D_093BE	msg_illegal_use_of_register	; "Illegal use of register equate"
+D_093DD	msg_xdef_d_symbol_n	; "XDEF'd symbol %n not defined"
+D_0942C	msg_unable_to_open_command	; "Unable to open command file"
+D_09448	msg_too_many_include_paths	; "Too many include paths specified"
+D_094D8	msg_internal_error_patch_d	; "internal error (patch %d)"
+D_094F2	msg_user_pressed_break_ctrl	; "User pressed break/Ctrl-C"
+D_096A3	msg_operator_not_implemented	; "Operator ! not implemented"
+D_096BE	msg_missing_string_opernad_i	; "Missing string opernad in .ascii statement"
+D_096E9	msg_unrecognised_register_in	; "Unrecognised register in .frame directive"
+D_09713	msg_expression_too_complex	; "Expression too complex"
+D_0972A	msg_assembler_internal_error	; "Assembler internal error (JT) - please report"
+D_09758	msg_unrecognised_set_option	; "Unrecognised .set option"
+D_09771	msg_assembler_internal_error2	; "Assembler internal error (FN) - please report"
+D_0979F	msg_expecting_a_decimal_numb	; "Expecting a decimal number after -G option"
+D_097F4	msg_illegal_file_number	; "Illegal file number"
+D_09895	msg_rdata	; ".rdata"
+D_09B7C	msg_pass_2	; "Pass 2"
+D_0A150	msg_psy_q_aspsx_version	; "\r\nPsy-Q ASPSX version 2.21\r\n\r\n"
+D_0A16F	msg_psy_q_aspsx_version2	; "Psy-Q ASPSX version 2.21\r\n\r\nCopyright (c) 1988-1994 S.N."
+D_0A204	msg_missing_or_misplaced_in	; "Missing or misplaced ')' in operand address"
+D_0A230	msg_illegal_register	; "Illegal register"
+D_0A241	msg_use_of_at_register	; "Use of AT register without noat set"
+D_0A265	msg_destination_must_be_a	; "Destination must be a register"
+D_0A284	msg_source_must_be_a	; "Source must be a register"
+D_0A29E	msg_source_operand_must_be	; "Source operand must be an immediate value"
+D_0A2C8	msg_source_must_not_be	; "Source must not be an immediate value"
+D_0A2EE	msg_assembler_does_not_have	; "Assembler does not have AT register available"
+D_0A31C	msg_macro_expansion_is_disab	; "Macro expansion is disabled"
+D_0A33A	msg_psy_q_psx_version	; " Psy-Q PSX Version 2.21 "
+# -- op-code / directive handlers (tools/aspsx/kwnames.py)
+L02E27	op_unknown	; Not a known op-code / directive: "Op-code not recognised".
+L02ED0	op_a_	; Op-codes starting with "a": compare the following characters.
+L02EEF	op_add	; Op-code "add" (also the start of longer op-codes with this prefix).
+L02F28	op_addu	; Op-code "addu" (also the start of longer op-codes with this prefix).
+L030E4	op_addi	; Op-code "addi" (also the start of longer op-codes with this prefix).
+L030F6	op_addiu	; Op-code "addiu" (also the start of longer op-codes with this prefix).
+L03105	op_and	; Op-code "and" (also the start of longer op-codes with this prefix).
+L03139	op_andi	; Op-code "andi" (also the start of longer op-codes with this prefix).
+L03146	op_abs	; Op-code "abs" (also the start of longer op-codes with this prefix).
+L031E5	op_b_	; Op-codes starting with "b": compare the following characters.
+L03242	op_bcf	; Op-code "bcf" (also the start of longer op-codes with this prefix).
+L03282	op_bal	; Op-code "bal" (also the start of longer op-codes with this prefix).
+L0328E	op_bc	; Op-code "bc" (also the start of longer op-codes with this prefix).
+L0332D	op_beq	; Op-code "beq" (also the start of longer op-codes with this prefix).
+L033CC	op_beqz	; Op-code "beqz" (also the start of longer op-codes with this prefix).
+L033D1	op_bgt	; Op-code "bgt" (also the start of longer op-codes with this prefix).
+L0351D	op_bgtz	; Op-code "bgtz" (also the start of longer op-codes with this prefix).
+L0356D	op_bgtu	; Op-code "bgtu" (also the start of longer op-codes with this prefix).
+L0359E	op_bge	; Op-code "bge" (also the start of longer op-codes with this prefix).
+L035D9	op_bgez	; Op-code "bgez" (also the start of longer op-codes with this prefix).
+L03600	op_bgeu	; Op-code "bgeu" (also the start of longer op-codes with this prefix).
+L03631	op_ble	; Op-code "ble" (also the start of longer op-codes with this prefix).
+L0366C	op_blez	; Op-code "blez" (also the start of longer op-codes with this prefix).
+L0367B	op_bleu	; Op-code "bleu" (also the start of longer op-codes with this prefix).
+L036AC	op_blt	; Op-code "blt" (also the start of longer op-codes with this prefix).
+L036E7	op_bltz	; Op-code "bltz" (also the start of longer op-codes with this prefix).
+L0370E	op_bltu	; Op-code "bltu" (also the start of longer op-codes with this prefix).
+L0373F	op_bne	; Op-code "bne" (also the start of longer op-codes with this prefix).
+L03754	op_bnez	; Op-code "bnez" (also the start of longer op-codes with this prefix).
+L03759	op_bre	; Op-code "bre" (also the start of longer op-codes with this prefix).
+L037E8	op_c_	; Op-codes starting with "c": compare the following characters.
+L03807	op_cfc	; Op-code "cfc" (also the start of longer op-codes with this prefix).
+L03886	op_ctc	; Op-code "ctc" (also the start of longer op-codes with this prefix).
+L03895	op_cop	; Op-code "cop" (also the start of longer op-codes with this prefix).
+L03958	op_d_	; Op-codes starting with "d": compare the following characters.
+L03963	op_div	; Op-code "div" (also the start of longer op-codes with this prefix).
+L03AA6	op_j_	; Op-codes starting with "j": compare the following characters.
+L03B10	op_jal	; Op-code "jal" (also the start of longer op-codes with this prefix).
+L03B54	op_jalr	; Op-code "jalr" (also the start of longer op-codes with this prefix).
+L03BBD	op_jr	; Op-code "jr" (also the start of longer op-codes with this prefix).
+L03BF9	op_l_	; Op-codes starting with "l": compare the following characters.
+L03C72	op_lco	; Op-code "lco" (also the start of longer op-codes with this prefix).
+L03CED	op_li_	; Op-code "li." (also the start of longer op-codes with this prefix).
+L03CFA	op_li_s	; Op-code "li.s" (also the start of longer op-codes with this prefix).
+L03E22	op_li	; Op-code "li" (also the start of longer op-codes with this prefix).
+L03F0E	op_la	; Op-code "la" (also the start of longer op-codes with this prefix).
+L03FB9	op_lbu	; Op-code "lbu" (also the start of longer op-codes with this prefix).
+L04257	op_lhu	; Op-code "lhu" (also the start of longer op-codes with this prefix).
+L04266	op_lui	; Op-code "lui" (also the start of longer op-codes with this prefix).
+L042DB	op_lwc	; Op-code "lwc" (also the start of longer op-codes with this prefix).
+L04313	op_lwl	; Op-code "lwl" (also the start of longer op-codes with this prefix).
+L04329	op_lwr	; Op-code "lwr" (also the start of longer op-codes with this prefix).
+L0433F	op_lb	; Op-code "lb" (also the start of longer op-codes with this prefix).
+L0434F	op_lh	; Op-code "lh" (also the start of longer op-codes with this prefix).
+L0435F	op_lw	; Op-code "lw" (also the start of longer op-codes with this prefix).
+L0436F	op_m_	; Op-codes starting with "m": compare the following characters.
+L043C0	op_mfc	; Op-code "mfc" (also the start of longer op-codes with this prefix).
+L0445C	op_mfh	; Op-code "mfh" (also the start of longer op-codes with this prefix).
+L044A3	op_mfl	; Op-code "mfl" (also the start of longer op-codes with this prefix).
+L044B8	op_mtc	; Op-code "mtc" (also the start of longer op-codes with this prefix).
+L044C7	op_mth	; Op-code "mth" (also the start of longer op-codes with this prefix).
+L04510	op_mtl	; Op-code "mtl" (also the start of longer op-codes with this prefix).
+L04525	op_mul	; Op-code "mul" (also the start of longer op-codes with this prefix).
+L04646	op_mulo	; Op-code "mulo" (also the start of longer op-codes with this prefix).
+L04669	op_mulou	; Op-code "mulou" (also the start of longer op-codes with this prefix).
+L0467F	op_mult	; Op-code "mult" (also the start of longer op-codes with this prefix).
+L046E5	op_mov	; Op-code "mov" (also the start of longer op-codes with this prefix).
+L04737	op_n_	; Op-codes starting with "n": compare the following characters.
+L04758	op_nor	; Op-code "nor" (also the start of longer op-codes with this prefix).
+L0477C	op_nop	; Op-code "nop" (also the start of longer op-codes with this prefix).
+L047A9	op_neg	; Op-code "neg" (also the start of longer op-codes with this prefix).
+L0480F	op_not	; Op-code "not" (also the start of longer op-codes with this prefix).
+L0485B	op_o_	; Op-codes starting with "o": compare the following characters.
+L0486A	op_ori	; Op-code "ori" (also the start of longer op-codes with this prefix).
+L0488E	op_or	; Op-code "or" (also the start of longer op-codes with this prefix).
+L048BD	op_r_	; Op-codes starting with "r": compare the following characters.
+L048E2	op_rfe	; Op-code "rfe" (also the start of longer op-codes with this prefix).
+L04917	op_rem	; Op-code "rem" (also the start of longer op-codes with this prefix).
+L04992	op_rol	; Op-code "rol" (also the start of longer op-codes with this prefix).
+L04B69	op_ror	; Op-code "ror" (also the start of longer op-codes with this prefix).
+L04B78	op_s_	; Op-codes starting with "s": compare the following characters.
+L04C27	op_sco	; Op-code "sco" (also the start of longer op-codes with this prefix).
+L04CA2	op_sll	; Op-code "sll" (also the start of longer op-codes with this prefix).
+L04DA5	op_sllv	; Op-code "sllv" (also the start of longer op-codes with this prefix).
+L04DB1	op_slt	; Op-code "slt" (also the start of longer op-codes with this prefix).
+L05069	op_sle	; Op-code "sle" (also the start of longer op-codes with this prefix).
+L05075	op_sgt	; Op-code "sgt" (also the start of longer op-codes with this prefix).
+L05081	op_sge	; Op-code "sge" (also the start of longer op-codes with this prefix).
+L0508D	op_seq	; Op-code "seq" (also the start of longer op-codes with this prefix).
+L05099	op_sne	; Op-code "sne" (also the start of longer op-codes with this prefix).
+L050A5	op_sra	; Op-code "sra" (also the start of longer op-codes with this prefix).
+L050CB	op_srav	; Op-code "srav" (also the start of longer op-codes with this prefix).
+L050D7	op_srl	; Op-code "srl" (also the start of longer op-codes with this prefix).
+L050FD	op_srlv	; Op-code "srlv" (also the start of longer op-codes with this prefix).
+L05109	op_sub	; Op-code "sub" (also the start of longer op-codes with this prefix).
+L05141	op_subu	; Op-code "subu" (also the start of longer op-codes with this prefix).
+L0515A	op_subi	; Op-code "subi" (also the start of longer op-codes with this prefix).
+L05176	op_subiu	; Op-code "subiu" (also the start of longer op-codes with this prefix).
+L05185	op_swc	; Op-code "swc" (also the start of longer op-codes with this prefix).
+L05194	op_swl	; Op-code "swl" (also the start of longer op-codes with this prefix).
+L051A3	op_swr	; Op-code "swr" (also the start of longer op-codes with this prefix).
+L051B2	op_sys	; Op-code "sys" (also the start of longer op-codes with this prefix).
+L051D9	op_sb	; Op-code "sb" (also the start of longer op-codes with this prefix).
+L051E9	op_sh	; Op-code "sh" (also the start of longer op-codes with this prefix).
+L051F9	op_sw	; Op-code "sw" (also the start of longer op-codes with this prefix).
+L05209	op_u_	; Op-codes starting with "u": compare the following characters.
+L0529B	op_ulh	; Op-code "ulh" (also the start of longer op-codes with this prefix).
+L05423	op_ulw	; Op-code "ulw" (also the start of longer op-codes with this prefix).
+L054F8	op_ush	; Op-code "ush" (also the start of longer op-codes with this prefix).
+L05647	op_usw	; Op-code "usw" (also the start of longer op-codes with this prefix).
+L0571C	op_x_	; Op-codes starting with "x": compare the following characters.
+L05727	op_xor	; Op-code "xor" (also the start of longer op-codes with this prefix).
+L0575B	op_xori	; Op-code "xori" (also the start of longer op-codes with this prefix).
+L01924	dir_a_	; Directives starting with "a": compare the following characters.
+L01939	dir_ali	; Directive ".ali" (and longer directives starting so).
+L019E6	dir_asc	; Directive ".asc" (and longer directives starting so).
+L01A0A	dir_asciz	; Directive ".asciz" (and longer directives starting so).
+L01A6B	dir_b_	; Directives starting with "b": compare the following characters.
+L01A8A	dir_beg	; Directive ".beg" (and longer directives starting so).
+L01B5A	dir_ben	; Directive ".ben" (and longer directives starting so).
+L01BEB	dir_byt	; Directive ".byt" (and longer directives starting so).
+L01C6D	dir_c_	; Directives starting with "c": compare the following characters.
+L01C7E	dir_com	; Directive ".com" (and longer directives starting so).
+L01CE7	dir_cto	; Directive ".cto" (and longer directives starting so).
+L01D00	dir_d_	; Directives starting with "d": compare the following characters.
+L01D2F	dir_dat	; Directive ".dat" (and longer directives starting so).
+L01D48	dir_def	; Directive ".def" (and longer directives starting so).
+L01E22	dir_dim	; Directive ".dim" (and longer directives starting so).
+L01E5E	dir_dou	; Directive ".dou" (and longer directives starting so).
+L01EB5	dir_dto	; Directive ".dto" (and longer directives starting so).
+L01ECE	dir_e_	; Directives starting with "e": compare the following characters.
+L01F0B	dir_end	; Directive ".end" (and longer directives starting so).
+L01F52	dir_ende	; Directive ".ende" (and longer directives starting so).
+L01FF7	dir_endi	; Directive ".endi" (and longer directives starting so).
+L0201F	dir_els	; Directive ".els" (and longer directives starting so).
+L0204C	dir_ent	; Directive ".ent" (and longer directives starting so).
+L020CD	dir_ext	; Directive ".ext" (and longer directives starting so).
+L02126	dir_eve	; Directive ".eve" (and longer directives starting so).
+L02154	dir_equ	; Directive ".equ" (and longer directives starting so).
+L021AA	dir_f_	; Directives starting with "f": compare the following characters.
+L021D3	dir_fil	; Directive ".fil" (and longer directives starting so).
+L02282	dir_fill	; Directive ".fill" (and longer directives starting so).
+L022E5	dir_flo	; Directive ".flo" (and longer directives starting so).
+L0232D	dir_fma	; Directive ".fma" (and longer directives starting so).
+L0233F	dir_fra	; Directive ".fra" (and longer directives starting so).
+L023AD	dir_g_	; Directives starting with "g": compare the following characters.
+L023B8	dir_glo	; Directive ".glo" (and longer directives starting so).
+L023D7	dir_globl	; Directive ".globl" (and longer directives starting so).
+L02406	dir_h_	; Directives starting with "h": compare the following characters.
+L02417	dir_hwo	; Directive ".hwo" (and longer directives starting so).
+L02425	dir_hal	; Directive ".hal" (and longer directives starting so).
+L0242E	dir_short	; Directive ".short" (and longer directives starting so).
+L024AD	dir_i_	; Directives starting with "i": compare the following characters.
+L024C0	dir_inc	; Directive ".inc" (and longer directives starting so).
+L0259F	dir_if	; Directive ".if" (and longer directives starting so).
+L02602	dir_j_	; Directives starting with "j": compare the following characters.
+L02607	dir_k_	; Directives starting with "k": compare the following characters.
+L0260C	dir_l_	; Directives starting with "l": compare the following characters.
+L02639	dir_ln	; Directive ".ln" (and longer directives starting so).
+L0268E	dir_lin	; Directive ".lin" (and longer directives starting so).
+L026FD	dir_lco	; Directive ".lco" (and longer directives starting so).
+L02783	dir_loc	; Directive ".loc" (and longer directives starting so).
+L027E8	dir_lon	; Directive ".lon" (and longer directives starting so).
+L027F6	dir_m_	; Directives starting with "m": compare the following characters.
+L02801	dir_mas	; Directive ".mas" (and longer directives starting so).
+L0284A	dir_n_	; Directives starting with "n": compare the following characters.
+L0284F	dir_o_	; Directives starting with "o": compare the following characters.
+L02854	dir_p_	; Directives starting with "p": compare the following characters.
+L02859	dir_q_	; Directives starting with "q": compare the following characters.
+L0285E	dir_r_	; Directives starting with "r": compare the following characters.
+L02869	dir_rda	; Directive ".rda" (and longer directives starting so).
+L02885	dir_s_	; Directives starting with "s": compare the following characters.
+L028E0	dir_set	; Directive ".set" (and longer directives starting so).
+L02907	dir_seta	; Directive ".seta" (and longer directives starting so).
+L02918	dir_setm	; Directive ".setm" (and longer directives starting so).
+L02934	dir_setr	; Directive ".setr" (and longer directives starting so).
+L02958	dir_setv	; Directive ".setv" (and longer directives starting so).
+L02981	dir_setn	; Directive ".setn" (and longer directives starting so).
+L029A0	dir_setnoa	; Directive ".setnoa" (and longer directives starting so).
+L029B5	dir_setnom	; Directive ".setnom" (and longer directives starting so).
+L029D6	dir_setnor	; Directive ".setnor" (and longer directives starting so).
+L02A03	dir_setnov	; Directive ".setnov" (and longer directives starting so).
+L02A43	dir_sda	; Directive ".sda" (and longer directives starting so).
+L02A5F	dir_scl	; Directive ".scl" (and longer directives starting so).
+L02A83	dir_siz	; Directive ".siz" (and longer directives starting so).
+L02AAF	dir_spa	; Directive ".spa" (and longer directives starting so).
+L02ABB	dir_skip	; Directive ".skip" (and longer directives starting so).
+L02AFE	dir_sho	; Directive ".sho" (and longer directives starting so).
+L02B0F	dir_sta	; Directive ".sta" (and longer directives starting so).
+L02B58	dir_stabs___C	; Directive ".stabs___C" (and longer directives starting so).
+L02BD0	dir_sec	; Directive ".sec" (and longer directives starting so).
+L02C46	dir_ski	; Directive ".ski" (and longer directives starting so).
+L02C54	dir_t_	; Directives starting with "t": compare the following characters.
+L02C71	dir_tex	; Directive ".tex" (and longer directives starting so).
+L02C8A	dir_tag	; Directive ".tag" (and longer directives starting so).
+L02CA8	dir_typ	; Directive ".typ" (and longer directives starting so).
+L02CD5	dir_tit	; Directive ".tit" (and longer directives starting so).
+L02CE2	dir_u_	; Directives starting with "u": compare the following characters.
+L02CE7	dir_v_	; Directives starting with "v": compare the following characters.
+L02CF2	dir_val	; Directive ".val" (and longer directives starting so).
+L02D72	dir_w_	; Directives starting with "w": compare the following characters.
+L02D7D	dir_wor	; Directive ".wor" (and longer directives starting so).
+L02D86	dir_long	; Directive ".long" (and longer directives starting so).
+L02DEB	dir_x_	; Directives starting with "x": compare the following characters.
+L02DED	dir_y_	; Directives starting with "y": compare the following characters.
+L02DEF	dir_z_	; Directives starting with "z": compare the following characters.
+L01834	optab	; first-letter dispatch of op-codes (26 entries)
+L018BC	dirtab	; first-letter dispatch of directives (26 entries)
+
+# -- FlashTek X-32 startup (vendor code)
+L000C0	x32_trap_handler	; FlashTek X-32 runtime (vendor): exception handler, saves the
+; registers and prints "Processor exception %d - please report".
+L00249	x32_hook_break	; FlashTek X-32 runtime (vendor): install the Ctrl-Break handler.
+L002A7	x32_unhook_break	; FlashTek X-32 runtime (vendor): remove the Ctrl-Break handler.
+L002F5	x32_lock_pages	; FlashTek X-32 runtime (vendor): lock the handler code / data
+; (INT 21h AX=252Bh).
+L00088	x32_alloc	; FlashTek X-32 runtime (vendor): allocate EAX bytes of
+; memory (4 KB pages, INT 21h AX=350Ch). Out: EAX = address, CF on failure.
+
+# -- 2.x startup, heap, files (SN)
+L00352	copy_cmd_tail	; Copy the PSP command tail (FS selector) to cmd_tail.
+L00372	heap_grow	; Get more memory for the heap from the extender and add it to
+; the free list (CF if none).
+L00928	heap_init	; Set up an empty heap and give it the first 256 KB.
+L00947	mem_alloc	; Allocate EAX bytes from the heap (first fit, 4-byte units,
+; grows the heap when needed). Out: EAX = block.
+L009ED	mem_free	; Return the block at EAX to the heap, merging free neighbours.
+L005BC	str_dup	; Copy the NUL-terminated string at EAX into a new heap
+; block. Out: EAX = the copy.
+L005ED	fmt_hex_xlat	; Format EAX in hex at EDI, digits translated by the table at
+; EBX (no leading zeros).
+L0060C	fmt_dec_far	; Format EAX as signed decimal at EDI.
+L0061A	fmt_udec_far	; Format EAX as unsigned decimal at EDI (recursive).
+L00639	alloc_buffers	; Allocate the 32 KB section output buffer and the 32 KB
+; temporary stream buffer.
+L0069D	init	; Clear the zero-initialised data, check for DOS 3.1+, set up
+; the heap and the defaults.
+L0077F	make_sections	; Create the predefined section symbols from sect_names (and
+; a section named with -s, if any).
+L0086A	begin_text	; Start pass 1 in the .text section: pc = 0 and a section
+; record (0E6h) in the temporary stream.
+L008A5	end_pass1	; Close pass 1: reserve the accumulated common space in .bss
+; (0FCh record) and save the location counters.
+L00A76	open_source	; Open source file number EBX and read the first 16 KB into
+; src_buf. Out: CF on failure.
+L00B7C	close_source	; Close the current source file, if open.
+L00B97	close_sources	; Close the current source file and every open include.
+L00BB6	exit_program	; Close files, delete the object/temporary files after
+; errors, restore the break handler and exit with exit_code.
+L00C04	push_include	; Save the current file state (file, position, handle, line,
+; buffer generation) in a new include record.
+L00C49	pop_include	; Restore the including file's state from the include record.
+L00C89	reread_source	; Reload src_buf after returning from an include, unless it
+; still holds this file's data.
+L00CF2	refill_source	; Move the 512-byte tail of src_buf to its start and read the
+; next 15.5 KB. Out: CF on a read error.
+L00D51	push_line_src	; Save line_ptr and start reading lines from a macro / repeat
+; block.
+L00D74	pop_line_src	; Return to the line source saved by push_line_src.
+L00D92	end_of_file	; End of a source file: close it and continue in the file that
+; included it. Out: CF when it was the main source file.
+L00DB8	read_line	; Copy the next source line into line_buf, refilling the
+; buffer; counts lines. Out: CF at end of file.
+L00F5B	next_statement	; Read the next line and classify it for the macro / repeat
+; scanner (AH = kind of statement).
+L0101F	skip_block	; Skip lines up to the matching end of a conditional or macro
+; block (nested blocks included).
+L01045	skip_nested	; Recursive part of skip_block.
+L0105C	warn	; Report a warning (if enabled) with the value EAX.
+L0108D	report_error	; Count an error and print it with its source position.
+L0108F	report_msg	; As report_error; EAX <> 0 makes it a warning.
+L011D7	print_position	; Print "file(line" for the current statement (or
+; "(COMMAND LINE"), then the message at ESI.
+L01232	asm_fatal	; Report the message at ESI and abort the assembly (the error
+; stubs after it load their message and jump here or to asm_error).
+L012C5	next_macro_arg	; Count the next string operand; "Missing string operand"
+; when there is none.
+L012DF	sym_hash	; Hash the symbol name at ESI: ECX = length, DL = hash.
+L012F8	sym_lookup	; Look the name at ESI up in sym_hash_tab. Out: CF clear and
+; EDX = symbol if found; CF set and EBX = slot / chain link if not.
+L01367	sym_find_add	; Look up the name at ESI, creating an empty symbol if it is
+; new. Out: EDX = symbol, AL = next character, EBX = char_class.
+L0139C	tmp_put_line	; Put a line marker (0F4h, file, line) into the temporary
+; stream at EDI when the source position changed.
+L013FF	tmp_put_expr	; Pass 1: append a deferred expression (record type AL) to the
+; temporary stream.
+L0141D	tmp_copy_expr	; Copy expression tokens from ESI (backwards) to EDI.
+L0143A	open_temp	; Create the pass-1 temporary file and write its header.
+L01486	pass1_end_files	; Close the temporary file (end mark); delete it and the object
+; file after errors.
+L014FB	tmp_write_data	; Write a data record (length CX) of the bytes at EDI to the
+; temporary file.
+L01539	tmp_write_space	; Write a space record (EAX bytes) to the temporary file and
+; advance sect_pc.
+L0155B	tmp_write_src	; Write ECX bytes of src_buf as a data record (binary include).
+L0156E	flush_output	; Write the section buffer and the temporary stream out to their
+; files (pass 1 spill).
+L015E0	spill_buffers	; When the section or temporary buffer passes 31.5 KB, close the
+; block (0F6h) and keep it in memory or write it out.
+L01656	asm_line	; Assemble the statement in line_buf (label, op-code or
+; directive, operands).
+L01F31	func_end	; Close the open function debug block (.end).
+L02060	func_begin	; Start a function debug block for the symbol at EDX (.ent).
+L02537	find_include	; Look for the include file in the current directory and along
+; the include paths.
+L02DF1	end_operand	; Check that the next character ends the operand.
+L02E0F	skip_blanks	; Fetch the next character at ESI, skipping spaces (end of line
+; is an error).
+L02E31	set_section	; Make the section symbol EAX current, saving / loading the
+; location counters in sect_pc_tab.
+L02E82	align_long	; Pad the section with zeros to a multiple of 4 (+5: of 2).
+L02FB5	emit_rtype	; Emit an R-type instruction from op_reg1..3 and the opcode
+; bits in EAX.
+L03005	emit_imm16	; Emit an instruction with a 16-bit immediate from the second
+; operand (lui/ori or lui/addiu expansion when out of range and $at is free).
+L03E50	emit_li	; Emit a load of the 32-bit constant in the second operand into
+; op_reg1 (lui and / or ori / addiu).
+L0479D	emit_nop	; Emit a nop (0).
+L05236	emit_la	; Load address: emit lui / addiu of a relocatable expression
+; (52h / 54h patches).
+L0526C	emit_mem_ref	; Emit a load / store whose address is a relocatable
+; expression: lui $at, %hi; op %lo($at) (52h / 54h patches).
+L05771	push_branch_base	; Push "pc+4 in the current section" on the value stack and
+; subtract it (branch displacement).
+L05798	emit_insn	; emit_long, then remember a load's target register in load_reg
+; (reorder mode).
+L057C3	fill_delay	; Reorder mode: fill a branch delay slot with a nop.
+L057D2	emit_long	; Emit the 32-bit word EAX to the section buffer and advance
+; sect_pc by 4.
+L057EE	parse_reg	; Evaluate an operand that must be a register. Out: EDX.
+L05813	check_reg	; Register DL is read by this instruction: warn about $at and,
+; in reorder mode, insert a nop after a load into it.
+L05852	operands_0	; parse_operands, no operands allowed.
+L05865	operands_1	; parse_operands, exactly one operand.
+
+# -- operands, expressions, pass 2 (batch 2)
+L05885	operands_2up	; parse_operands, at least two operands.
+L05898	operands_01	; parse_operands, at most one operand.
+L058AB	operands_1up	; parse_operands, at least one operand.
+L058BE	parse_operands	; Parse the operand list into op_reg1..3 / op_expr1..3;
+; op_count = 1 + number of operands.
+L0598D	parse_operand	; Parse one operand: register, (register), expression or
+; expression(register). Out: EDX = register or -1, ECX = expression.
+L05A07	vs_new_slot	; Reserve a fresh slot on the value stack for an operand.
+L05A24	make_registers	; Create the register symbols ($0..$31, named registers) from
+; reg_names; the error stubs after it load their message for asm_error.
+L05AFB	pass2	; Pass 2: write sections and files, replay the temporary stream,
+; resolve the deferred expressions and write the object file.
+L062F2	lnk_line	; Pass 2: emit the line-number debug record (80h-88h) for the
+; current code position.
+L0637D	lnk_symbols	; Pass 2: write XDEF / XREF / XBSS / local symbol records by
+; walking sym_hash_tab.
+L0645A	lnk_flush	; Write the LNK record buffer (in src_buf) to the object file.
+L06477	lnk_sections	; Write a SEC record (16) for every section.
+L064E3	lnk_files	; Write a FILE record (28) for every source file name.
+L06533	lnk_functions	; Write the function start / end debug records (4Ah/4Ch).
+L065D3	lnk_blocks	; Write the block start / end debug records (4Eh/50h).
+L06662	lnk_defs	; Write the symbol definition debug records (52h/54h).
+L0675F	escape_char	; Translate the character after a backslash in a string
+; (\b \f \n \r \t, octal digits). Out: AL.
+L067B3	eval_const	; Evaluate the expression at ESI; it must reduce to a constant.
+L067D0	eval_expr	; Evaluate the expression at ESI (no register allowed).
+L06820	eval	; Evaluate the expression at ESI onto the value stack; sets
+; expr_known / expr_value for constants.
+L0685A	eval_sum	; Expression level: + and -.
+L0688C	eval_bits	; Expression level: & ! | ^ ("Operator not implemented" for the
+; reserved ones).
+L068EE	eval_product	; Expression level: * / % << >>.
+L06965	eval_factor	; Factor, then skip blanks.
+L06975	eval_atom	; Number, character constant, symbol, location counter, unary
+; operators, parenthesised expression.
+L06ABA	parse_decimal	; Parse a decimal number at ESI. Out: EDX:ECX.
+L06BBB	vs_push_const	; Push the constant EAX on the value stack at EDI (5-byte
+; entries: value, type byte 0 = constant).
+L06BFC	vs_binop	; Apply operator AH to the two top value-stack entries: fold
+; constants, else keep the operator for pass 2.
+L06CE3	tmp_eval	; Pass 2: evaluate a deferred expression from the temporary
+; stream, or write it as a PATCH record when still relocatable.
+L06D22	tree_value	; Evaluate an expression tree (prefix tokens at ESI).
+L06E46	tree_const	; Evaluate an expression tree that must be constant.
+L06E7F	arith_op	; Apply operator AH to acc and arg (table of handlers).
+L0708B	sdiv32	; acc = acc / arg, signed ("Division by zero" checked by the
+; caller).
+L070C5	udiv_signs	; Unsigned divide helper: fix the sign of EBX.
+L070D3	udiv_signs2	; Unsigned divide helper: fix the sign of EDX.
+L070E1	udiv32	; EBX = EBX / EDX, unsigned (shift and subtract), remainder EAX.
+L070F9	obj_patch	; Pass 2: write a PATCH record (0Ah: type, offset, expression
+; tree) for an unresolved expression.
+L0711A	obj_emit	; Pass 2: flush the object record buffer when full, then run the
+; output step at EDX (each step returns the next in EDX).
+L07155	copy_tree	; Copy an expression tree from ESI to EDI for the object file.
+L071FE	float_text	; Find the end of a floating point literal at ESI.
+L0723D	parse_double	; Convert a double precision literal (C library strtod, then
+; to the IEEE layout).
+L07264	parse_float	; Convert a single precision literal (strtod, rounded).
+L0728C	parse_cmdline	; Parse the command line (options, @response files, source and
+; object names). Out: CF on a command-line error.
+L0756C	file_open	; Open the file named at EDX for reading. Out: EAX = handle, CF.
+L075AE	file_read	; DOS read: BX = handle, EDX = buffer, ECX = count. CF on error.
+
+# -- files, output, status display (batch 3)
+L075C6	file_create	; Create the file named at EDX. Out: EAX = handle, CF.
+L075E7	file_write	; DOS write: BX = handle, EDX = buffer, ECX = count; a short
+; write is fatal ("Error writing object file").
+L0760D	file_close	; Close file handle BX ("Error closing file" on failure).
+L07621	full_path	; Write the full path of the file name at ESI to EDI (drive and
+; current directory prepended when missing).
+L076D4	path_char	; Next file name character: '/' becomes '\', upper case.
+L076EB	check_break	; Abort if Ctrl-Break was pressed; status display: poll the
+; keyboard.
+L0773E	print_hex_word	; Print AX as 4 hex digits.
+L07749	print_hex_byte	; Print AL as 2 hex digits.
+L07759	print_hex_digit	; Print the low nibble of AL as a hex digit.
+L07769	print_char	; Write DL to stdout (DOS 02h).
+L0776E	print_crlf	; Write CR, LF to stdout.
+L0777D	print_str	; Write the NUL-terminated string at ESI to stdout (0FFh starts
+; a format item).
+L07798	print_upper	; Print the string at ESI in upper case.
+L077AE	to_upper	; AL to upper case.
+L077B9	fmt_int	; Format AX as signed decimal at EDI (NUL-terminated).
+L077C5	fmt_int_digits	; fmt_int after the sign.
+L077D2	fmt_uint	; Format AX as unsigned decimal at EDI.
+L077D7	fmt_uint_rec	; Digit loop of fmt_uint.
+L077EF	fmt_long	; Format EAX as signed decimal at EDI (NUL-terminated).
+L077F9	fmt_long_digits	; fmt_long after the sign.
+L07807	fmt_ulong	; Format EAX as unsigned decimal at EDI.
+L0780B	fmt_ulong_rec	; Digit loop of fmt_ulong.
+L07820	fmt_hex	; Format AX in hex at EDI (NUL-terminated).
+L07829	fmt_hex_digits	; Format AX in hex at EDI (no terminator).
+L07830	fmt_hex_rec	; Digit loop of fmt_hex_digits.
+L07854	fmt_hex32	; Format EAX in hex at EDI (NUL-terminated).
+L0785D	fmt_hex32_digits	; Format EAX in hex at EDI (no terminator).
+L07863	fmt_hex32_rec	; Digit loop of fmt_hex32_digits.
+L07883	print_int	; Print AX as a signed decimal number.
+L078B1	print_long	; Print EAX as a signed decimal number (and the hex variants
+; after it).
+L0790E	status_restore	; Status display: restore the saved screen contents.
+L0794C	status_init	; Status display: find the video mode and page (BIOS data
+; area through the zero-base pointer).
+L07ADC	status_file	; Status display: show the current file name.
+L07B0C	status_frame	; Status display: draw a label.
+L07B2E	status_lines	; Status display: show the line count.
+L07B62	status_errors	; Status display: show error_count.
+L07B96	status_warnings	; Status display: show warn_count.
+L07BCA	status_pass2	; Status display: show "Pass 2".
+L07BEF	status_text	; Status display: write the string at ESI to the screen at
+; column EAX, row EBX (far call into the extender for the video selector).
+
+# -- compiled runtime support (vendor, from 0x7C54)
+L07C54	rt_strtod	; Runtime library (vendor, compiled): decimal string at EAX to a
+; double in EDX:EAX.
+L07E18	rt_dtof	; Runtime (vendor): double EDX:EAX to single precision.
+L07F00	rt_dscale	; Runtime (vendor): scale a double by a power of two.
+L07F4B	rt_dnormalise	; Runtime (vendor): normalise a double.
+L07FA5	rt_set_errno	; Runtime (vendor): errno = 0Eh (range error).
+L07FB6	rt_fp_hook	; Runtime (vendor): call the floating point hook (fp_hook).
+L07FC0	rt_dneg	; Runtime (vendor): negate / convert helper for strtod.
+L0800E	rt_dpow10	; Runtime (vendor): multiply a double by 10^n.
+L0811C	rt_errno_ptr	; Runtime (vendor): address of errno (and of _doserrno after it).
+L0812C	rt_pow10_index	; Runtime (vendor): find the power of ten table entry for a
+; value.
+L08243	rt_pow10_tab	; Runtime (vendor): table of powers of ten (qwords) after a call
+; to rt_get_eip; returns its address in EDI.
+L082F8	rt_get_eip	; Runtime (vendor): pop edi; ret (address of the data after the
+; call).
+L082FC	rt_dcmp	; Runtime (vendor): compare two doubles.
+L08334	rt_dmul	; Runtime (vendor): double multiply.
+L08700	rt_ddiv	; Runtime (vendor): double divide.
+L0890E	rt_fpu_init	; Runtime (vendor): pick the x87 or emulated floating point
+; routines (fp_hook pointers).
+
+# -- dispatch table handlers (tools/aspsx/tabmap.py: same position as in 1.x)
+L05C46	pass2_tab	; pass 2: handler per temporary stream record type (as in 1.x)
+L012B1	err_internal	; "Assembler internal error" (fatal). (as in 1.x)
+L05A8E	p2_jump26	; Patch type 4Ah: MIPS j / jal target (address / 4, 26 bits)
+; or-ed into the instruction. (as in 1.x)
+L05AC2	p2_shift5	; Patch type 4Ch: MIPS shift amount (0..31) at bit 6. (as in 1.x)
+L05ADC	p2_hi16	; Patch type 52h: high half of a 32-bit value, rounded for a
+; signed low half (lui of a lui/addiu pair). (as in 1.x)
+L05AF1	p2_lo16	; Patch type 54h: low 16 bits. (as in 1.x)
+L05CF2	p2_byte	; Patch type 02h: byte, -128..255. (as in 1.x)
+L05D0F	p2_ubyte	; Patch type 0Ah: unsigned byte, 0..255. (as in 1.x)
+L05D27	p2_sbyte	; Patch type 06h: signed byte, -128..127. (as in 1.x)
+L05D42	p2_word_be	; Patch type 04h: 16-bit word, big-endian, signed or unsigned. (as in 1.x)
+L05D64	p2_uword_be	; Patch type 0Eh: unsigned 16-bit, big-endian. (as in 1.x)
+L05D7F	p2_sword_be	; Patch type 0Ch: signed 16-bit, big-endian. (as in 1.x)
+L05DA1	p2_word	; Patch type 1Ah: 16-bit, little-endian, signed or unsigned. (as in 1.x)
+L05DC1	p2_uword	; Patch type 1Ch: unsigned 16-bit, little-endian. (as in 1.x)
+L05DDA	p2_sword	; Patch type 1Eh: signed 16-bit, little-endian. (as in 1.x)
+L05DFA	p2_tri_be	; Patch type 26h: 24-bit big-endian, signed or unsigned. (as in 1.x)
+L05E22	p2_utri_be	; Patch type 28h: unsigned 24-bit, big-endian. (as in 1.x)
+L05E43	p2_stri_be	; Patch type 2Ah: signed 24-bit, big-endian. (as in 1.x)
+L05E6B	p2_tri	; Patch type 2Ch: 24-bit little-endian, signed or unsigned. (as in 1.x)
+L05E91	p2_utri	; Patch type 30h: unsigned 24-bit, little-endian. (as in 1.x)
+L05EB0	p2_stri	; Patch type 2Eh: signed 24-bit, little-endian. (as in 1.x)
+L05ED6	p2_long_be	; Patch type 08h: 32-bit, big-endian. (as in 1.x)
+L05EEE	p2_long	; Patch type 10h: 32-bit, little-endian. (as in 1.x)
+L05EFA	p2_word16_be	; Patch type 38h: 16-bit big-endian, any 17-bit value. (as in 1.x)
+L05F1C	p2_word16	; Patch type 36h: 16-bit little-endian, any 17-bit value. (as in 1.x)
+L05F3C	p2_line_add	; Record F0h: advance the line number by a word. (as in 1.x)
+L05F52	p2_line_set	; Record F2h: set the line number (dword). (as in 1.x)
+L05F63	p2_position	; Record F4h: set file and line number. (as in 1.x)
+L05F7D	p2_next_block	; Record F6h: end of a pass-1 block, load the next one. (as in 1.x)
+L05F99	p2_tmp_seg	; Record F8h: continue the stream in another segment. (as in 1.x)
+L05FA9	p2_incbin	; Record FAh: copy a binary include file (name, offset,
+; length) into the section. (as in 1.x)
+L0606F	p2_space	; Record FCh: reserve space (common / .space). (as in 1.x)
+L06086	p2_rec3e	; Record E8h: object record 3Eh with a 4-byte value. (as in 1.x)
+L060B6	p2_rec40	; Record EAh: object record 40h, value in halfwords. (as in 1.x)
+L06116	p2_rec42	; Record ECh: object record 42h, value in words. (as in 1.x)
+L06146	p2_end	; Record FEh: end of the stream: flush, write the symbols,
+; debug definitions and the end of the object. (as in 1.x)
+L06175	p2_section	; Record E6h: switch section (SW record). (as in 1.x)
+L061BE	p2_dbg_d6	; Record D6h: debug code position (-g). (as in 1.x)
+L0621B	p2_dbg_d8	; Record D8h: debug information (-g). (as in 1.x)
+L0674F	p2_bad_patch	; Unknown deferred expression type: "Internal error (patch %d)". (as in 1.x)
+L06D45	tree_tab	; tree_value handlers per token (as in 1.x)
+L06DDD	tree_const_tok	; tree_value: token 0, constant (skip the value; AX = 0). (as in 1.x)
+L06DEC	tree_symbol	; tree_value: token 2, symbol; AX <> 0 if still undefined. (as in 1.x)
+L06E16	tree_section	; tree_value: token 4, section number (AH = 1). (as in 1.x)
+L06E18	tree_any	; tree_value operators: unresolved if either side is. (as in 1.x)
+L06E22	tree_add	; tree_value '+': at most one side may be relocatable. (as in 1.x)
+L06E33	tree_sub	; tree_value '-': a difference in one section is constant. (as in 1.x)
+L06E89	arith_tab	; arith_op handlers per operator (as in 1.x)
+L06F21	arith_const	; arith_op token 0: load the constant into acc. (as in 1.x)
+L06F28	arith_symbol	; arith_op token 2: load a symbol's value (marks it used). (as in 1.x)
+L06F6E	arith_section	; arith_op token 4: section base (0). (as in 1.x)
+L06F7A	arith_add	; acc = left + right (operator 2Ch '+'). (as in 1.x)
+L06F86	arith_sub	; acc = left - right (2Eh '-'). (as in 1.x)
+L06F97	arith_mul	; acc = left * right (30h '*'). (as in 1.x)
+L06FA8	arith_div	; acc = left / right (32h '/'), "Division by zero". (as in 1.x)
+L06FD0	arith_and	; acc = left & right (34h '&'). (as in 1.x)
+L06FDC	arith_or	; acc = left | right (36h '|' or '!'). (as in 1.x)
+L06FE8	arith_xor	; acc = left ^ right (38h '^'). (as in 1.x)
+L06FF4	arith_shl	; acc = left << right (3Ah '<<'). (as in 1.x)
+L07007	arith_shr	; acc = left >> right (3Ch '>>'). (as in 1.x)
+L0701A	arith_scale	; acc = right >> left, exact (4Ah): error if 1-bits are lost
+; (word / halfword scaled displacements). (as in 1.x)
+L07059	arith_mod	; acc = left % right (3Eh '%'), "Remainder by zero". (as in 1.x)
+L0716B	copy_tab	; copy_tree handlers per token (as in 1.x)
+L0719F	copy_const	; copy_tree token 0: constant. (as in 1.x)
+L071A1	copy_symbol	; copy_tree token 2: symbol -> its value, section or XREF
+; number for the object file. (as in 1.x)
+L071F6	copy_section	; copy_tree token 4: section number for the object file. (as in 1.x)
+
+# -- remaining entry points (batch 4)
+L0046D	stmt_done	; err_resume target in pass 1: after a statement (or an error),
+; stop at the error limit, else read the next line.
+L01FE6	def_done	; Return point after a .def ... .endef: free the work block.
+L05B73	p2_loop	; Pass 2 main loop: next record of the temporary stream.
+L060A5	obj_rec3e_hdr	; obj_emit step: record 3Eh header.
+L060B4	obj_rec3e_val	; obj_emit step: 4-byte value of record 3Eh.
+L060D5	obj_rec40_hdr	; obj_emit step: record 40h header.
+L060E4	obj_rec40_val	; obj_emit step: value of record 40h.
+L060E6	p2_rec48	; Record (new in 2.x): object record 48h with a 4-byte value.
+L06105	obj_rec48_hdr	; obj_emit step: record 48h header.
+L06114	obj_rec48_val	; obj_emit step: value of record 48h.
+L06135	obj_rec42_hdr	; obj_emit step: record 42h header.
+L06144	obj_rec42_val	; obj_emit step: value of record 42h.
+L06E0F	tree_unresolved	; tree_value: token type new in 2.x, always unresolved (-1).
+L07104	obj_patch_body	; obj_emit step: PATCH record type, offset and expression.
+L07119	obj_step_done	; obj_emit step that does nothing (end of a record).
+# -- vendor run-time leftovers (batch 5)
+L08128	rt_null_rtn	; Run-time: empty initialiser (init table entry).
+L08166	rt_rnd2int	; Run-time: round the double at [EAX] to an integer, ties to even.
+L08905	rt_fpu_save	; Run-time: save the FPU state to [EAX] (fnsave).
+L0890A	rt_fpu_restore	; Run-time: restore the FPU state from [EAX] (frstor).
+L08941	rt_fpu_detect	; Run-time: probe for a coprocessor (initialiser).
+L08980	rt_null_fini	; Run-time: empty finaliser (fini table entry).

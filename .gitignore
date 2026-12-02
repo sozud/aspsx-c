@@ -1,0 +1,4 @@
+build/
+disasm/out/
+__pycache__/
+*.pyc

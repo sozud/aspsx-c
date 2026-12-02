@@ -1,0 +1,67 @@
+	.text
+lab:	nop
+lab2:	nop
+	.word	0B11
+	.word	0x1F
+	.word	0XaB
+	.word	0xff
+	.word	0x
+	.word	017
+	.word	0
+	.word	4294967295
+	.word	4294967296
+	.word	99999999999
+	.word	0b
+	.word	1f
+	.word	1b
+	.word	lab+4
+	.word	4+lab
+	.word	lab-4
+	.word	lab-lab2
+	.word	lab2-lab
+	.word	(lab+4)-lab2
+	.word	lab-(lab2+4)
+	.word	(lab+4)+8
+	.word	8+(lab+4)
+	.word	(lab+4)-(lab2+8)
+	.word	lab-und
+	.word	und-lab
+	.word	lab+und
+	.word	und+lab
+	.word	lab*2
+	.word	2*lab
+	.word	lab-lab*2
+	.word	lab+lab
+	.word	(lab-lab2)*4
+	.word	lab-dlab
+	.word	dlab-lab
+	.word	.-lab
+	.word	lab-.
+	.word	.+4
+	.word	.
+	.word	.L1
+	.word	.L1+4
+	.word	..
+	.word	lab&3
+	.word	lab|1
+	.word	lab^1
+	.word	lab<<1
+	.word	lab>>1
+	.word	lab/2
+	.word	lab%2
+	.word	-lab
+	.word	~lab
+	.word	(lab)
+	.word	((lab+1)+2)+3
+	.word	1+(2+(3+lab))
+	.word	und+4-und
+	.word	cst+lab
+	.word	lab+cst
+	.word	cst*cst
+	.word	cst-lab
+	.word	.L1-lab
+	.word	lab-.L1
+.L1:	nop
+cst	=	12
+	.data
+dlab:	.word	lab-dlab, dlab-lab, lab2-lab

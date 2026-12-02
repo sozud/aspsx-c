@@ -1,0 +1,28 @@
+# GNU as source from aspsx --gas (in.s)
+	.set	noreorder
+	.set	noat
+	.text
+	.balign	4
+	.align	0
+f:
+	.include "include/labels.inc"
+	.set	noreorder
+	.set	noat
+	.text
+	.align	0
+	.word	0x8C820000
+	.word	0x00000000
+	.word	0x00421821
+	.word	0x03E00008
+	.word	0x00000000
+	.word	0x00000000
+	.data
+	.align	0
+	.balign	2
+	.set	noreorder
+	.set	noat
+	.data
+	.balign	4
+	.align	0
+d:
+	.byte	0x01,0x00

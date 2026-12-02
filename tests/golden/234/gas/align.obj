@@ -1,0 +1,34 @@
+# GNU as source from aspsx --gas (in.s)
+	.set	noreorder
+	.set	noat
+	.section	.rodata
+	.balign	4
+	.align	0
+	.word	0x44444444
+	.section .rodata # maspsx-keep
+	.word 0x11111111 # maspsx-keep
+	.section	.rodata
+	.align	0
+	.balign	8
+	.set	noreorder
+	.set	noat
+	.section	.rodata
+	.align	0
+L1:
+.L_aspsx_1_8:
+	.word	0x22222222
+	.reloc	., R_MIPS_32, .L_aspsx_1_8
+	.word	0x00000000
+	.text
+	.align	0
+	.balign	4
+	.set	noreorder
+	.set	noat
+	.text
+	.balign	4
+	.align	0
+.L_aspsx_hi0:
+	.word	0x3C020000
+	.reloc	.L_aspsx_hi0, R_MIPS_HI16, .L_aspsx_1_8
+	.reloc	., R_MIPS_LO16, .L_aspsx_1_8
+	.word	0x24420000

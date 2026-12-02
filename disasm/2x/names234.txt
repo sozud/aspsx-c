@@ -1,0 +1,764 @@
+# ASPSX 234 names: messages / keywords generated, the rest carried over from 2.21
+# (tools/aspsx/mapnames.py: aligned and checked against the routine start)
+# -- messages
+D_0C5C0	msg_processor_exception_d_pl	; "Processor exception %d - please report"
+D_0C5E7	msg_eax_ebx_ecx_edx	; "EAX = % EBX = % ECX = % EDX = %\r\nESI = % EDI = % EBP = % E"
+D_0C793	msg_error	; ") : Error : "
+D_0C7A0	msg_warning	; ") : Warning : "
+D_0C7AF	msg_command_line	; "(COMMAND LINE"
+D_0C7BD	msg_too_many_errors_assemble	; "\r\nToo many errors, assembler aborting...\r\n"
+D_0C7E8	msg_assembly_completed	; "\r\nAssembly completed.\r\n"
+D_0C800	msg_error_s_from	; " error(s) from "
+D_0C810	msg_lines_in	; " lines in "
+D_0C81B	msg_seconds	; " seconds\r\n"
+D_0C86C	msg_could_not_open_file	; "Could not open file '%s'"
+D_0C885	msg_unknown_option	; "Unknown option -"
+D_0C896	msg_no_source_file_specified	; "No source file specified"
+D_0C8AF	msg_illegal_label	; "Illegal label"
+D_0C8BD	msg_no_closing_quote_on	; "No closing quote on string"
+D_0C8D8	msg_illegal_character_c_d	; "Illegal character '%c' (%d) in input"
+D_0C8FD	msg_op_code_not_recognised	; "Op-code not recognised"
+D_0C927	msg_unexpected_end_of_line	; "Unexpected end of line"
+D_0C93E	msg_syntax_error_in_expressi	; "Syntax error in expression"
+D_0C9A5	msg_missing_closing_bracket_	; "Missing closing bracket in expression"
+D_0C9F0	msg_division_by_zero	; "Division by zero"
+D_0CA15	msg_unexpected_characters_at	; "Unexpected characters at end of line"
+D_0CA3A	msg_expected_comma_after_ope	; "Expected comma after operand"
+D_0CA57	msg_illegal_addressing_mode	; "Illegal addressing mode"
+D_0CA86	msg_label_n_multiply_defined	; "Label '%n' multiply defined"
+D_0CAA2	msg_statement_must_have_a	; "Statement must have a label"
+D_0CAE5	msg_expression_must_evaluate	; "Expression must evaluate"
+D_0CAFE	msg_illegal_value_l	; "Illegal value (%l)"
+D_0CB11	msg_out_of_memory_assembler	; "Out of memory, assembler aborting"
+D_0CB33	msg_end_of_file_reached	; "End of file reached without completion of %s construct"
+D_0CBCA	msg_error_closing_file	; "Error closing file"
+D_0CC16	msg_error_writing_object_fil	; "Error writing object file"
+D_0CC30	msg_no_corresponding_if	; "No corresponding '.if'"
+D_0CD27	msg_error_could_not_delete	; "\r\nError : could not delete output file\r\n"
+D_0CD50	msg_errors_during_pass_1	; "Errors during pass 1 - pass 2 aborted"
+D_0CDE8	msg_forward_reference_to_red	; "Forward reference to redefinable symbol"
+D_0CE79	msg_remainder_by_zero	; "Remainder by zero"
+D_0CEF2	msg_illegal_use_of_register	; "Illegal use of register equate"
+D_0CF11	msg_xdef_d_symbol_n	; "XDEF'd symbol %n not defined"
+D_0CF60	msg_unable_to_open_command	; "Unable to open command file"
+D_0CF7C	msg_too_many_include_paths	; "Too many include paths specified"
+D_0D00C	msg_internal_error_patch_d	; "internal error (patch %d)"
+D_0D026	msg_user_pressed_break_ctrl	; "User pressed break/Ctrl-C"
+D_0D1D7	msg_operator_not_implemented	; "Operator ! not implemented"
+D_0D1F2	msg_missing_string_opernad_i	; "Missing string opernad in .ascii statement"
+D_0D21D	msg_unrecognised_register_in	; "Unrecognised register in .frame directive"
+D_0D247	msg_expression_too_complex	; "Expression too complex"
+D_0D25E	msg_assembler_internal_error	; "Assembler internal error (JT) - please report"
+D_0D28C	msg_unrecognised_set_option	; "Unrecognised .set option"
+D_0D2A5	msg_assembler_internal_error2	; "Assembler internal error (FN) - please report"
+D_0D2D3	msg_expecting_a_decimal_numb	; "Expecting a decimal number after -G option"
+D_0D328	msg_illegal_file_number	; "Illegal file number"
+D_0D421	msg_rdata	; ".rdata"
+D_0D440	msg_sdata	; ".sdata"
+D_0D77C	msg_psy_q_aspsx_version	; "\r\nPsy-Q ASPSX version 2.34\r\n\r\n"
+D_0D79B	msg_psy_q_aspsx_version2	; "Psy-Q ASPSX version 2.34\r\n\r\nCopyright (c) 1988-1994 S.N."
+D_0D830	msg_missing_or_misplaced_in	; "Missing or misplaced ')' in operand address"
+D_0D85C	msg_illegal_register	; "Illegal register"
+D_0D86D	msg_use_of_at_register	; "Use of AT register without noat set"
+D_0D891	msg_destination_must_be_a	; "Destination must be a register"
+D_0D8B0	msg_source_must_be_a	; "Source must be a register"
+D_0D8CA	msg_source_operand_must_be	; "Source operand must be an immediate value"
+D_0D8F4	msg_source_must_not_be	; "Source must not be an immediate value"
+D_0D91A	msg_assembler_does_not_have	; "Assembler does not have AT register available"
+D_0D948	msg_macro_expansion_is_disab	; "Macro expansion is disabled"
+D_0DDE3	msg_edt	; "EDT"
+D_0DE98	msg_not_enough_memory_to	; "Not enough memory to allocate file structures\r\n"
+# -- op-code / directive handlers
+L03084	op_unknown	; Not a known op-code / directive: "Op-code not recognised".
+L0312C	op_a_	; Op-codes starting with "a": compare the following characters.
+L0314B	op_add	; Op-code "add" (also the start of longer op-codes with this prefix).
+L03184	op_addu	; Op-code "addu" (also the start of longer op-codes with this prefix).
+L03374	op_addi	; Op-code "addi" (also the start of longer op-codes with this prefix).
+L03386	op_addiu	; Op-code "addiu" (also the start of longer op-codes with this prefix).
+L03395	op_and	; Op-code "and" (also the start of longer op-codes with this prefix).
+L033C9	op_andi	; Op-code "andi" (also the start of longer op-codes with this prefix).
+L033D6	op_abs	; Op-code "abs" (also the start of longer op-codes with this prefix).
+L03480	op_b_	; Op-codes starting with "b": compare the following characters.
+L034DD	op_bcf	; Op-code "bcf" (also the start of longer op-codes with this prefix).
+L0351D	op_bal	; Op-code "bal" (also the start of longer op-codes with this prefix).
+L03529	op_bc	; Op-code "bc" (also the start of longer op-codes with this prefix).
+L035F4	op_beq	; Op-code "beq" (also the start of longer op-codes with this prefix).
+L03693	op_beqz	; Op-code "beqz" (also the start of longer op-codes with this prefix).
+L03698	op_bgt	; Op-code "bgt" (also the start of longer op-codes with this prefix).
+L037FA	op_bgtz	; Op-code "bgtz" (also the start of longer op-codes with this prefix).
+L0384A	op_bgtu	; Op-code "bgtu" (also the start of longer op-codes with this prefix).
+L0387B	op_bge	; Op-code "bge" (also the start of longer op-codes with this prefix).
+L038B6	op_bgez	; Op-code "bgez" (also the start of longer op-codes with this prefix).
+L038DD	op_bgeu	; Op-code "bgeu" (also the start of longer op-codes with this prefix).
+L0390E	op_ble	; Op-code "ble" (also the start of longer op-codes with this prefix).
+L03949	op_blez	; Op-code "blez" (also the start of longer op-codes with this prefix).
+L03958	op_bleu	; Op-code "bleu" (also the start of longer op-codes with this prefix).
+L03989	op_blt	; Op-code "blt" (also the start of longer op-codes with this prefix).
+L039C4	op_bltz	; Op-code "bltz" (also the start of longer op-codes with this prefix).
+L039EB	op_bltu	; Op-code "bltu" (also the start of longer op-codes with this prefix).
+L03A1C	op_bne	; Op-code "bne" (also the start of longer op-codes with this prefix).
+L03A31	op_bnez	; Op-code "bnez" (also the start of longer op-codes with this prefix).
+L03A36	op_bre	; Op-code "bre" (also the start of longer op-codes with this prefix).
+L03AC5	op_c_	; Op-codes starting with "c": compare the following characters.
+L03AE4	op_cfc	; Op-code "cfc" (also the start of longer op-codes with this prefix).
+L03B90	op_ctc	; Op-code "ctc" (also the start of longer op-codes with this prefix).
+L03B9F	op_cop	; Op-code "cop" (also the start of longer op-codes with this prefix).
+L03C5B	op_d_	; Op-codes starting with "d": compare the following characters.
+L03C66	op_div	; Op-code "div" (also the start of longer op-codes with this prefix).
+L03DCE	op_j_	; Op-codes starting with "j": compare the following characters.
+L03E3F	op_jal	; Op-code "jal" (also the start of longer op-codes with this prefix).
+L03E83	op_jalr	; Op-code "jalr" (also the start of longer op-codes with this prefix).
+L03F08	op_jr	; Op-code "jr" (also the start of longer op-codes with this prefix).
+L03F56	op_l_	; Op-codes starting with "l": compare the following characters.
+L03FCF	op_lco	; Op-code "lco" (also the start of longer op-codes with this prefix).
+L0404A	op_li_	; Op-code "li." (also the start of longer op-codes with this prefix).
+L04057	op_li_s	; Op-code "li.s" (also the start of longer op-codes with this prefix).
+L0417F	op_li	; Op-code "li" (also the start of longer op-codes with this prefix).
+L0426B	op_la	; Op-code "la" (also the start of longer op-codes with this prefix).
+L04316	op_lbu	; Op-code "lbu" (also the start of longer op-codes with this prefix).
+L04613	op_lhu	; Op-code "lhu" (also the start of longer op-codes with this prefix).
+L04622	op_lui	; Op-code "lui" (also the start of longer op-codes with this prefix).
+L04697	op_lwc	; Op-code "lwc" (also the start of longer op-codes with this prefix).
+L046CF	op_lwl	; Op-code "lwl" (also the start of longer op-codes with this prefix).
+L046E5	op_lwr	; Op-code "lwr" (also the start of longer op-codes with this prefix).
+L046FB	op_lb	; Op-code "lb" (also the start of longer op-codes with this prefix).
+L0470B	op_lh	; Op-code "lh" (also the start of longer op-codes with this prefix).
+L0471B	op_lw	; Op-code "lw" (also the start of longer op-codes with this prefix).
+L0472B	op_m_	; Op-codes starting with "m": compare the following characters.
+L0477C	op_mfc	; Op-code "mfc" (also the start of longer op-codes with this prefix).
+L0482F	op_mfh	; Op-code "mfh" (also the start of longer op-codes with this prefix).
+L04876	op_mfl	; Op-code "mfl" (also the start of longer op-codes with this prefix).
+L0488B	op_mtc	; Op-code "mtc" (also the start of longer op-codes with this prefix).
+L0489A	op_mth	; Op-code "mth" (also the start of longer op-codes with this prefix).
+L048EE	op_mtl	; Op-code "mtl" (also the start of longer op-codes with this prefix).
+L04903	op_mul	; Op-code "mul" (also the start of longer op-codes with this prefix).
+L04A3A	op_mulo	; Op-code "mulo" (also the start of longer op-codes with this prefix).
+L04A5D	op_mulou	; Op-code "mulou" (also the start of longer op-codes with this prefix).
+L04A73	op_mult	; Op-code "mult" (also the start of longer op-codes with this prefix).
+L04AEF	op_mov	; Op-code "mov" (also the start of longer op-codes with this prefix).
+L04B4C	op_n_	; Op-codes starting with "n": compare the following characters.
+L04B6D	op_nor	; Op-code "nor" (also the start of longer op-codes with this prefix).
+L04B91	op_nop	; Op-code "nop" (also the start of longer op-codes with this prefix).
+L04BBE	op_neg	; Op-code "neg" (also the start of longer op-codes with this prefix).
+L04C2F	op_not	; Op-code "not" (also the start of longer op-codes with this prefix).
+L04C86	op_o_	; Op-codes starting with "o": compare the following characters.
+L04C95	op_ori	; Op-code "ori" (also the start of longer op-codes with this prefix).
+L04CB9	op_or	; Op-code "or" (also the start of longer op-codes with this prefix).
+L04CE8	op_r_	; Op-codes starting with "r": compare the following characters.
+L04D0D	op_rfe	; Op-code "rfe" (also the start of longer op-codes with this prefix).
+L04D33	op_rem	; Op-code "rem" (also the start of longer op-codes with this prefix).
+L04DAE	op_rol	; Op-code "rol" (also the start of longer op-codes with this prefix).
+L04F9B	op_ror	; Op-code "ror" (also the start of longer op-codes with this prefix).
+L04FAA	op_s_	; Op-codes starting with "s": compare the following characters.
+L05059	op_sco	; Op-code "sco" (also the start of longer op-codes with this prefix).
+L050D4	op_sll	; Op-code "sll" (also the start of longer op-codes with this prefix).
+L051F8	op_sllv	; Op-code "sllv" (also the start of longer op-codes with this prefix).
+L05204	op_slt	; Op-code "slt" (also the start of longer op-codes with this prefix).
+L054C7	op_sle	; Op-code "sle" (also the start of longer op-codes with this prefix).
+L054D3	op_sgt	; Op-code "sgt" (also the start of longer op-codes with this prefix).
+L054DF	op_sge	; Op-code "sge" (also the start of longer op-codes with this prefix).
+L054EB	op_seq	; Op-code "seq" (also the start of longer op-codes with this prefix).
+L054F7	op_sne	; Op-code "sne" (also the start of longer op-codes with this prefix).
+L05503	op_sra	; Op-code "sra" (also the start of longer op-codes with this prefix).
+L05529	op_srav	; Op-code "srav" (also the start of longer op-codes with this prefix).
+L05535	op_srl	; Op-code "srl" (also the start of longer op-codes with this prefix).
+L0555B	op_srlv	; Op-code "srlv" (also the start of longer op-codes with this prefix).
+L05567	op_sub	; Op-code "sub" (also the start of longer op-codes with this prefix).
+L0559F	op_subu	; Op-code "subu" (also the start of longer op-codes with this prefix).
+L055B8	op_subi	; Op-code "subi" (also the start of longer op-codes with this prefix).
+L055D4	op_subiu	; Op-code "subiu" (also the start of longer op-codes with this prefix).
+L055E3	op_swc	; Op-code "swc" (also the start of longer op-codes with this prefix).
+L055F2	op_swl	; Op-code "swl" (also the start of longer op-codes with this prefix).
+L05601	op_swr	; Op-code "swr" (also the start of longer op-codes with this prefix).
+L05610	op_sys	; Op-code "sys" (also the start of longer op-codes with this prefix).
+L05637	op_sb	; Op-code "sb" (also the start of longer op-codes with this prefix).
+L05647	op_sh	; Op-code "sh" (also the start of longer op-codes with this prefix).
+L05657	op_sw	; Op-code "sw" (also the start of longer op-codes with this prefix).
+L05667	op_u_	; Op-codes starting with "u": compare the following characters.
+L056F9	op_ulh	; Op-code "ulh" (also the start of longer op-codes with this prefix).
+L05897	op_ulw	; Op-code "ulw" (also the start of longer op-codes with this prefix).
+L05982	op_ush	; Op-code "ush" (also the start of longer op-codes with this prefix).
+L05AE7	op_usw	; Op-code "usw" (also the start of longer op-codes with this prefix).
+L05BD2	op_x_	; Op-codes starting with "x": compare the following characters.
+L05BDD	op_xor	; Op-code "xor" (also the start of longer op-codes with this prefix).
+L05C11	op_xori	; Op-code "xori" (also the start of longer op-codes with this prefix).
+L01B20	dir_a_	; Directives starting with "a": compare the following characters.
+L01B35	dir_ali	; Directive ".ali" (and longer directives starting so).
+L01BF5	dir_asc	; Directive ".asc" (and longer directives starting so).
+L01C19	dir_asciz	; Directive ".asciz" (and longer directives starting so).
+L01C7A	dir_b_	; Directives starting with "b": compare the following characters.
+L01C99	dir_beg	; Directive ".beg" (and longer directives starting so).
+L01D76	dir_ben	; Directive ".ben" (and longer directives starting so).
+L01E14	dir_byt	; Directive ".byt" (and longer directives starting so).
+L01E96	dir_c_	; Directives starting with "c": compare the following characters.
+L01EA7	dir_com	; Directive ".com" (and longer directives starting so).
+L01F10	dir_cto	; Directive ".cto" (and longer directives starting so).
+L01F29	dir_d_	; Directives starting with "d": compare the following characters.
+L01F58	dir_dat	; Directive ".dat" (and longer directives starting so).
+L01F71	dir_def	; Directive ".def" (and longer directives starting so).
+L02059	dir_dim	; Directive ".dim" (and longer directives starting so).
+L02095	dir_dou	; Directive ".dou" (and longer directives starting so).
+L020EC	dir_dto	; Directive ".dto" (and longer directives starting so).
+L02105	dir_e_	; Directives starting with "e": compare the following characters.
+L02142	dir_end	; Directive ".end" (and longer directives starting so).
+L02189	dir_ende	; Directive ".ende" (and longer directives starting so).
+L0222E	dir_endi	; Directive ".endi" (and longer directives starting so).
+L02256	dir_els	; Directive ".els" (and longer directives starting so).
+L02283	dir_ent	; Directive ".ent" (and longer directives starting so).
+L02304	dir_ext	; Directive ".ext" (and longer directives starting so).
+L0235D	dir_eve	; Directive ".eve" (and longer directives starting so).
+L0238B	dir_equ	; Directive ".equ" (and longer directives starting so).
+L023E1	dir_f_	; Directives starting with "f": compare the following characters.
+L0240A	dir_fil	; Directive ".fil" (and longer directives starting so).
+L024B9	dir_fill	; Directive ".fill" (and longer directives starting so).
+L0251C	dir_flo	; Directive ".flo" (and longer directives starting so).
+L02564	dir_fma	; Directive ".fma" (and longer directives starting so).
+L02576	dir_fra	; Directive ".fra" (and longer directives starting so).
+L025E4	dir_g_	; Directives starting with "g": compare the following characters.
+L025EF	dir_glo	; Directive ".glo" (and longer directives starting so).
+L0260E	dir_globl	; Directive ".globl" (and longer directives starting so).
+L0263D	dir_h_	; Directives starting with "h": compare the following characters.
+L0264E	dir_hwo	; Directive ".hwo" (and longer directives starting so).
+L0265C	dir_hal	; Directive ".hal" (and longer directives starting so).
+L02665	dir_short	; Directive ".short" (and longer directives starting so).
+L026E4	dir_i_	; Directives starting with "i": compare the following characters.
+L026F7	dir_inc	; Directive ".inc" (and longer directives starting so).
+L027DC	dir_if	; Directive ".if" (and longer directives starting so).
+L0283F	dir_j_	; Directives starting with "j": compare the following characters.
+L02844	dir_k_	; Directives starting with "k": compare the following characters.
+L02849	dir_l_	; Directives starting with "l": compare the following characters.
+L02876	dir_ln	; Directive ".ln" (and longer directives starting so).
+L028CB	dir_lin	; Directive ".lin" (and longer directives starting so).
+L0293A	dir_lco	; Directive ".lco" (and longer directives starting so).
+L029C0	dir_loc	; Directive ".loc" (and longer directives starting so).
+L02A25	dir_lon	; Directive ".lon" (and longer directives starting so).
+L02A33	dir_m_	; Directives starting with "m": compare the following characters.
+L02A3E	dir_mas	; Directive ".mas" (and longer directives starting so).
+L02A87	dir_n_	; Directives starting with "n": compare the following characters.
+L02A8C	dir_o_	; Directives starting with "o": compare the following characters.
+L02A91	dir_p_	; Directives starting with "p": compare the following characters.
+L02A96	dir_q_	; Directives starting with "q": compare the following characters.
+L02A9B	dir_r_	; Directives starting with "r": compare the following characters.
+L02AA6	dir_rda	; Directive ".rda" (and longer directives starting so).
+L02AC2	dir_s_	; Directives starting with "s": compare the following characters.
+L02B1D	dir_set	; Directive ".set" (and longer directives starting so).
+L02B44	dir_seta	; Directive ".seta" (and longer directives starting so).
+L02B55	dir_setm	; Directive ".setm" (and longer directives starting so).
+L02B71	dir_setr	; Directive ".setr" (and longer directives starting so).
+L02B95	dir_setv	; Directive ".setv" (and longer directives starting so).
+L02BBE	dir_setn	; Directive ".setn" (and longer directives starting so).
+L02BDD	dir_setnoa	; Directive ".setnoa" (and longer directives starting so).
+L02BF2	dir_setnom	; Directive ".setnom" (and longer directives starting so).
+L02C13	dir_setnor	; Directive ".setnor" (and longer directives starting so).
+L02C40	dir_setnov	; Directive ".setnov" (and longer directives starting so).
+L02C80	dir_sda	; Directive ".sda" (and longer directives starting so).
+L02C9C	dir_scl	; Directive ".scl" (and longer directives starting so).
+L02CC0	dir_siz	; Directive ".siz" (and longer directives starting so).
+L02CEC	dir_spa	; Directive ".spa" (and longer directives starting so).
+L02CF8	dir_skip	; Directive ".skip" (and longer directives starting so).
+L02D3B	dir_sho	; Directive ".sho" (and longer directives starting so).
+L02D4C	dir_sta	; Directive ".sta" (and longer directives starting so).
+L02D65	dir_stabn	; Directive ".stabn" (and longer directives starting so).
+L02D6A	dir_stabs	; Directive ".stabs" (and longer directives starting so).
+L02DA7	dir_stabs___C	; Directive ".stabs___C" (and longer directives starting so).
+L02E1F	dir_sec	; Directive ".sec" (and longer directives starting so).
+L02E95	dir_ski	; Directive ".ski" (and longer directives starting so).
+L02EA3	dir_t_	; Directives starting with "t": compare the following characters.
+L02EC0	dir_tex	; Directive ".tex" (and longer directives starting so).
+L02ED9	dir_tag	; Directive ".tag" (and longer directives starting so).
+L02F05	dir_typ	; Directive ".typ" (and longer directives starting so).
+L02F32	dir_tit	; Directive ".tit" (and longer directives starting so).
+L02F3F	dir_u_	; Directives starting with "u": compare the following characters.
+L02F44	dir_v_	; Directives starting with "v": compare the following characters.
+L02F4F	dir_val	; Directive ".val" (and longer directives starting so).
+L02FCF	dir_w_	; Directives starting with "w": compare the following characters.
+L02FDA	dir_wor	; Directive ".wor" (and longer directives starting so).
+L02FE3	dir_long	; Directive ".long" (and longer directives starting so).
+L03048	dir_x_	; Directives starting with "x": compare the following characters.
+L0304A	dir_y_	; Directives starting with "y": compare the following characters.
+L0304C	dir_z_	; Directives starting with "z": compare the following characters.
+L01A30	optab	; first-letter dispatch of op-codes (26 entries)
+L01AB8	dirtab	; first-letter dispatch of directives (26 entries)
+# -- carried over from 2.21
+L002A8	x32_trap_handler	; FlashTek X-32 runtime (vendor): exception handler, saves the
+L00431	x32_hook_break	; FlashTek X-32 runtime (vendor): install the Ctrl-Break handler.
+L0048F	x32_unhook_break	; FlashTek X-32 runtime (vendor): remove the Ctrl-Break handler.
+L004DD	x32_lock_pages	; FlashTek X-32 runtime (vendor): lock the handler code / data
+L00748	str_dup	; Copy the NUL-terminated string at EAX into a new heap
+L00779	fmt_hex_xlat	; Format EAX in hex at EDI, digits translated by the table at
+L00798	fmt_dec_far	; Format EAX as signed decimal at EDI.
+L007A6	fmt_udec_far	; Format EAX as unsigned decimal at EDI (recursive).
+L007C5	alloc_buffers	; Allocate the 32 KB section output buffer and the 32 KB
+L00829	init	; Clear the zero-initialised data, check for DOS 3.1+, set up
+L008CC	make_sections	; Create the predefined section symbols from sect_names (and
+L00A1D	begin_text	; Start pass 1 in the .text section: pc = 0 and a section
+L00A58	end_pass1	; Close pass 1: reserve the accumulated common space in .bss
+L00ADB	heap_init	; Set up an empty heap and give it the first 256 KB.
+L00AFA	mem_alloc	; Allocate EAX bytes from the heap (first fit, 4-byte units,
+L00BA0	mem_free	; Return the block at EAX to the heap, merging free neighbours.
+L00C29	open_source	; Open source file number EBX and read the first 16 KB into
+L00D64	exit_program	; Close files, delete the object/temporary files after
+L00DB2	push_include	; Save the current file state (file, position, handle, line,
+L00DF5	pop_include	; Restore the including file's state from the include record.
+L00E33	reread_source	; Reload src_buf after returning from an include, unless it
+L00EF3	push_line_src	; Save line_ptr and start reading lines from a macro / repeat
+L00F16	pop_line_src	; Return to the line source saved by push_line_src.
+L00F34	end_of_file	; End of a source file: close it and continue in the file that
+L010F9	next_statement	; Read the next line and classify it for the macro / repeat
+L011BD	skip_block	; Skip lines up to the matching end of a conditional or macro
+L011E3	skip_nested	; Recursive part of skip_block.
+L011FA	warn	; Report a warning (if enabled) with the value EAX.
+L01221	report_error	; Count an error and print it with its source position.
+L01223	report_msg	; As report_error; EAX <> 0 makes it a warning.
+L01366	print_position	; Print "file(line" for the current statement (or
+L013C1	asm_fatal	; Report the message at ESI and abort the assembly (the error
+L01454	next_macro_arg	; Count the next string operand; "Missing string operand"
+L0146E	sym_hash	; Hash the symbol name at ESI: ECX = length, DL = hash.
+L01487	sym_lookup	; Look the name at ESI up in sym_hash_tab. Out: CF clear and
+L014F6	sym_find_add	; Look up the name at ESI, creating an empty symbol if it is
+L0152B	tmp_put_line	; Put a line marker (0F4h, file, line) into the temporary
+L015B2	tmp_copy_expr	; Copy expression tokens from ESI (backwards) to EDI.
+L015CF	open_temp	; Create the pass-1 temporary file and write its header.
+L016EB	tmp_write_src	; Write ECX bytes of src_buf as a data record (binary include).
+L016FE	flush_output	; Write the section buffer and the temporary stream out to their
+L017DC	spill_buffers	; When the section or temporary buffer passes 31.5 KB, close the
+L01852	asm_line	; Assemble the statement in line_buf (label, op-code or
+L02168	func_end	; Close the open function debug block (.end).
+L02297	func_begin	; Start a function debug block for the symbol at EDX (.ent).
+L02769	find_include	; Look for the include file in the current directory and along
+L0304E	end_operand	; Check that the next character ends the operand.
+L0306C	skip_blanks	; Fetch the next character at ESI, skipping spaces (end of line
+L0308E	set_section	; Make the section symbol EAX current, saving / loading the
+L030DF	align_long	; Pad the section with zeros to a multiple of 4 (+5: of 2).
+L041AD	emit_li	; Emit a load of the 32-bit constant in the second operand into
+L04BB2	emit_nop	; Emit a nop (0).
+L05694	emit_la	; Load address: emit lui / addiu of a relocatable expression
+L056CA	emit_mem_ref	; Emit a load / store whose address is a relocatable
+L05C27	push_branch_base	; Push "pc+4 in the current section" on the value stack and
+L05C4E	emit_insn	; emit_long, then remember a load's target register in load_reg
+L05D37	parse_reg	; Evaluate an operand that must be a register. Out: EDX.
+L05D6E	check_reg	; Register DL is read by this instruction: warn about $at and,
+L05D93	operands_0	; parse_operands, no operands allowed.
+L05DA6	operands_1	; parse_operands, exactly one operand.
+L05DC6	operands_2up	; parse_operands, at least two operands.
+L05DD9	operands_01	; parse_operands, at most one operand.
+L05DEC	operands_1up	; parse_operands, at least one operand.
+L05DFF	parse_operands	; Parse the operand list into op_reg1..3 / op_expr1..3;
+L05ECE	parse_operand	; Parse one operand: register, (register), expression or
+L05F48	vs_new_slot	; Reserve a fresh slot on the value stack for an operand.
+L05F65	make_registers	; Create the register symbols ($0..$31, named registers) from
+L0603C	pass2	; Pass 2: write sections and files, replay the temporary stream,
+L06823	lnk_line	; Pass 2: emit the line-number debug record (80h-88h) for the
+L068B5	lnk_symbols	; Pass 2: write XDEF / XREF / XBSS / local symbol records by
+L069AC	lnk_sections	; Write a SEC record (16) for every section.
+L06A14	lnk_files	; Write a FILE record (28) for every source file name.
+L06A62	lnk_functions	; Write the function start / end debug records (4Ah/4Ch).
+L06AFA	lnk_blocks	; Write the block start / end debug records (4Eh/50h).
+L06B89	lnk_defs	; Write the symbol definition debug records (52h/54h).
+L06C84	escape_char	; Translate the character after a backslash in a string
+L06CD8	eval_const	; Evaluate the expression at ESI; it must reduce to a constant.
+L06CF5	eval_expr	; Evaluate the expression at ESI (no register allowed).
+L06D45	eval	; Evaluate the expression at ESI onto the value stack; sets
+L06D7F	eval_sum	; Expression level: + and -.
+L06DB1	eval_bits	; Expression level: & ! | ^ ("Operator not implemented" for the
+L06E13	eval_product	; Expression level: * / % << >>.
+L06E8A	eval_factor	; Factor, then skip blanks.
+L06E9A	eval_atom	; Number, character constant, symbol, location counter, unary
+L06FDF	parse_decimal	; Parse a decimal number at ESI. Out: EDX:ECX.
+L070E0	vs_push_const	; Push the constant EAX on the value stack at EDI (5-byte
+L07121	vs_binop	; Apply operator AH to the two top value-stack entries: fold
+L07208	tmp_eval	; Pass 2: evaluate a deferred expression from the temporary
+L07247	tree_value	; Evaluate an expression tree (prefix tokens at ESI).
+L0736B	tree_const	; Evaluate an expression tree that must be constant.
+L073A4	arith_op	; Apply operator AH to acc and arg (table of handlers).
+L075B0	sdiv32	; acc = acc / arg, signed ("Division by zero" checked by the
+L075EA	udiv_signs	; Unsigned divide helper: fix the sign of EBX.
+L075F8	udiv_signs2	; Unsigned divide helper: fix the sign of EDX.
+L07606	udiv32	; EBX = EBX / EDX, unsigned (shift and subtract), remainder EAX.
+L0761E	obj_patch	; Pass 2: write a PATCH record (0Ah: type, offset, expression
+L0763F	obj_emit	; Pass 2: flush the object record buffer when full, then run the
+L0767A	copy_tree	; Copy an expression tree from ESI to EDI for the object file.
+L07723	float_text	; Find the end of a floating point literal at ESI.
+L07762	parse_double	; Convert a double precision literal (C library strtod, then
+L07789	parse_float	; Convert a single precision literal (strtod, rounded).
+L077B1	parse_cmdline	; Parse the command line (options, @response files, source and
+L07B69	full_path	; Write the full path of the file name at ESI to EDI (drive and
+L07C70	path_char	; Next file name character: '/' becomes '\', upper case.
+L07C82	check_break	; Abort if Ctrl-Break was pressed; status display: poll the
+L07C9D	print_hex_word	; Print AX as 4 hex digits.
+L07CA8	print_hex_byte	; Print AL as 2 hex digits.
+L07CB8	print_hex_digit	; Print the low nibble of AL as a hex digit.
+L07CC8	print_char	; Write DL to stdout (DOS 02h).
+L07CD0	print_crlf	; Write CR, LF to stdout.
+L07CDF	print_str	; Write the NUL-terminated string at ESI to stdout (0FFh starts
+L07CFB	print_upper	; Print the string at ESI in upper case.
+L07D11	to_upper	; AL to upper case.
+L07D1C	fmt_int	; Format AX as signed decimal at EDI (NUL-terminated).
+L07D28	fmt_int_digits	; fmt_int after the sign.
+L07D35	fmt_uint	; Format AX as unsigned decimal at EDI.
+L07D3A	fmt_uint_rec	; Digit loop of fmt_uint.
+L07D52	fmt_long	; Format EAX as signed decimal at EDI (NUL-terminated).
+L07D5C	fmt_long_digits	; fmt_long after the sign.
+L07D6A	fmt_ulong	; Format EAX as unsigned decimal at EDI.
+L07D6E	fmt_ulong_rec	; Digit loop of fmt_ulong.
+L07D83	fmt_hex	; Format AX in hex at EDI (NUL-terminated).
+L07D8C	fmt_hex_digits	; Format AX in hex at EDI (no terminator).
+L07D93	fmt_hex_rec	; Digit loop of fmt_hex_digits.
+L07DB7	fmt_hex32	; Format EAX in hex at EDI (NUL-terminated).
+L07DC0	fmt_hex32_digits	; Format EAX in hex at EDI (no terminator).
+L07DC6	fmt_hex32_rec	; Digit loop of fmt_hex32_digits.
+L07DE6	print_int	; Print AX as a signed decimal number.
+L07E14	print_long	; Print EAX as a signed decimal number (and the hex variants
+L0AD4C	rt_dscale	; Runtime (vendor): scale a double by a power of two.
+L0AE3D	rt_dpow10	; Runtime (vendor): multiply a double by 10^n.
+L0B42C	rt_pow10_index	; Runtime (vendor): find the power of ten table entry for a
+L0B53B	rt_pow10_tab	; Runtime (vendor): table of powers of ten (qwords) after a call
+L0B5F0	rt_get_eip	; Runtime (vendor): pop edi; ret (address of the data after the
+
+# -- dispatch table handlers (tools/aspsx/tabmap.py: same position as in 1.x)
+L06188	pass2_tab	; pass 2: handler per temporary stream record type (as in 1.x)
+L01440	err_internal	; "Assembler internal error" (fatal). (as in 1.x)
+L05FCF	p2_jump26	; Patch type 4Ah: MIPS j / jal target (address / 4, 26 bits)
+; or-ed into the instruction. (as in 1.x)
+L06003	p2_shift5	; Patch type 4Ch: MIPS shift amount (0..31) at bit 6. (as in 1.x)
+L0601D	p2_hi16	; Patch type 52h: high half of a 32-bit value, rounded for a
+; signed low half (lui of a lui/addiu pair). (as in 1.x)
+L06032	p2_lo16	; Patch type 54h: low 16 bits. (as in 1.x)
+L06234	p2_byte	; Patch type 02h: byte, -128..255. (as in 1.x)
+L06251	p2_ubyte	; Patch type 0Ah: unsigned byte, 0..255. (as in 1.x)
+L06269	p2_sbyte	; Patch type 06h: signed byte, -128..127. (as in 1.x)
+L06284	p2_word_be	; Patch type 04h: 16-bit word, big-endian, signed or unsigned. (as in 1.x)
+L062A6	p2_uword_be	; Patch type 0Eh: unsigned 16-bit, big-endian. (as in 1.x)
+L062C1	p2_sword_be	; Patch type 0Ch: signed 16-bit, big-endian. (as in 1.x)
+L062E3	p2_word	; Patch type 1Ah: 16-bit, little-endian, signed or unsigned. (as in 1.x)
+L06303	p2_uword	; Patch type 1Ch: unsigned 16-bit, little-endian. (as in 1.x)
+L0631C	p2_sword	; Patch type 1Eh: signed 16-bit, little-endian. (as in 1.x)
+L0633C	p2_tri_be	; Patch type 26h: 24-bit big-endian, signed or unsigned. (as in 1.x)
+L06364	p2_utri_be	; Patch type 28h: unsigned 24-bit, big-endian. (as in 1.x)
+L06385	p2_stri_be	; Patch type 2Ah: signed 24-bit, big-endian. (as in 1.x)
+L063AD	p2_tri	; Patch type 2Ch: 24-bit little-endian, signed or unsigned. (as in 1.x)
+L063D3	p2_utri	; Patch type 30h: unsigned 24-bit, little-endian. (as in 1.x)
+L063F2	p2_stri	; Patch type 2Eh: signed 24-bit, little-endian. (as in 1.x)
+L06418	p2_long_be	; Patch type 08h: 32-bit, big-endian. (as in 1.x)
+L06430	p2_long	; Patch type 10h: 32-bit, little-endian. (as in 1.x)
+L0643C	p2_word16_be	; Patch type 38h: 16-bit big-endian, any 17-bit value. (as in 1.x)
+L0645E	p2_word16	; Patch type 36h: 16-bit little-endian, any 17-bit value. (as in 1.x)
+L0647E	p2_line_add	; Record F0h: advance the line number by a word. (as in 1.x)
+L06494	p2_line_set	; Record F2h: set the line number (dword). (as in 1.x)
+L064A5	p2_position	; Record F4h: set file and line number. (as in 1.x)
+L064BF	p2_next_block	; Record F6h: end of a pass-1 block, load the next one. (as in 1.x)
+L064DB	p2_tmp_seg	; Record F8h: continue the stream in another segment. (as in 1.x)
+L064EB	p2_incbin	; Record FAh: copy a binary include file (name, offset,
+; length) into the section. (as in 1.x)
+L065A1	p2_space	; Record FCh: reserve space (common / .space). (as in 1.x)
+L065B8	p2_rec3e	; Record E8h: object record 3Eh with a 4-byte value. (as in 1.x)
+L065E8	p2_rec40	; Record EAh: object record 40h, value in halfwords. (as in 1.x)
+L06648	p2_rec42	; Record ECh: object record 42h, value in words. (as in 1.x)
+L06678	p2_end	; Record FEh: end of the stream: flush, write the symbols,
+; debug definitions and the end of the object. (as in 1.x)
+L066A7	p2_section	; Record E6h: switch section (SW record). (as in 1.x)
+L066EF	p2_dbg_d6	; Record D6h: debug code position (-g). (as in 1.x)
+L0674C	p2_dbg_d8	; Record D8h: debug information (-g). (as in 1.x)
+L06C74	p2_bad_patch	; Unknown deferred expression type: "Internal error (patch %d)". (as in 1.x)
+L0726A	tree_tab	; tree_value handlers per token (as in 1.x)
+L07302	tree_const_tok	; tree_value: token 0, constant (skip the value; AX = 0). (as in 1.x)
+L07311	tree_symbol	; tree_value: token 2, symbol; AX <> 0 if still undefined. (as in 1.x)
+L0733B	tree_section	; tree_value: token 4, section number (AH = 1). (as in 1.x)
+L0733D	tree_any	; tree_value operators: unresolved if either side is. (as in 1.x)
+L07347	tree_add	; tree_value '+': at most one side may be relocatable. (as in 1.x)
+L07358	tree_sub	; tree_value '-': a difference in one section is constant. (as in 1.x)
+L073AE	arith_tab	; arith_op handlers per operator (as in 1.x)
+L07446	arith_const	; arith_op token 0: load the constant into acc. (as in 1.x)
+L0744D	arith_symbol	; arith_op token 2: load a symbol's value (marks it used). (as in 1.x)
+L07493	arith_section	; arith_op token 4: section base (0). (as in 1.x)
+L0749F	arith_add	; acc = left + right (operator 2Ch '+'). (as in 1.x)
+L074AB	arith_sub	; acc = left - right (2Eh '-'). (as in 1.x)
+L074BC	arith_mul	; acc = left * right (30h '*'). (as in 1.x)
+L074CD	arith_div	; acc = left / right (32h '/'), "Division by zero". (as in 1.x)
+L074F5	arith_and	; acc = left & right (34h '&'). (as in 1.x)
+L07501	arith_or	; acc = left | right (36h '|' or '!'). (as in 1.x)
+L0750D	arith_xor	; acc = left ^ right (38h '^'). (as in 1.x)
+L07519	arith_shl	; acc = left << right (3Ah '<<'). (as in 1.x)
+L0752C	arith_shr	; acc = left >> right (3Ch '>>'). (as in 1.x)
+L0753F	arith_scale	; acc = right >> left, exact (4Ah): error if 1-bits are lost
+; (word / halfword scaled displacements). (as in 1.x)
+L0757E	arith_mod	; acc = left % right (3Eh '%'), "Remainder by zero". (as in 1.x)
+L07690	copy_tab	; copy_tree handlers per token (as in 1.x)
+L076C4	copy_const	; copy_tree token 0: constant. (as in 1.x)
+L076C6	copy_symbol	; copy_tree token 2: symbol -> its value, section or XREF
+; number for the object file. (as in 1.x)
+L0771B	copy_section	; copy_tree token 4: section number for the object file. (as in 1.x)
+
+# -- Watcom C/C++ 10.5 run-time library (tools/aspsx/libmatch.py: code identical to the clib3r.lib public, fixups masked)
+L07ED2	__CMain	; Watcom C library __CMain (module cmain386, clib3r.lib 10.5)
+L07F22	__InitRtns	; Watcom C library __InitRtns (module inirt386, clib3r.lib 10.5)
+L07F6D	__FiniRtns	; Watcom C library __FiniRtns (module inirt386, clib3r.lib 10.5)
+L07FBD	__open_flags_	; Watcom C library __open_flags_ (module fopen, clib3r.lib 10.5)
+L08152	_fsopen_	; Watcom C library _fsopen_ (module fopen, clib3r.lib 10.5)
+L0818B	fopen_	; Watcom C library fopen_ (module fopen, clib3r.lib 10.5)
+L081FD	freopen_	; Watcom C library freopen_ (module fopen, clib3r.lib 10.5)
+L0823F	fclose_	; Watcom C library fclose_ (module fclose, clib3r.lib 10.5)
+L0826C	__shutdown_stream_	; Watcom C library __shutdown_stream_ (module fclose, clib3r.lib 10.5)
+L0828D	__MkTmpFile_	; Watcom C library __MkTmpFile_ (module fclose, clib3r.lib 10.5)
+L082F2	__doclose_	; Watcom C library __doclose_ (module fclose, clib3r.lib 10.5)
+L08382	fread_	; Watcom C library fread_ (module fread, clib3r.lib 10.5)
+L0855D	fwrite_	; Watcom C library fwrite_ (module fwrite, clib3r.lib 10.5)
+L0875F	fseek_	; Watcom C library fseek_ (module fseek, clib3r.lib 10.5)
+L0885B	ftell_	; Watcom C library ftell_ (module ftell, clib3r.lib 10.5)
+L0888B	getch_	; Watcom C library getch_ (module getch, clib3r.lib 10.5)
+L088A8	kbhit_	; Watcom C library kbhit_ (module kbhit, clib3r.lib 10.5)
+L088BF	putch_	; Watcom C library putch_ (module putch, clib3r.lib 10.5)
+L088CE	puts_	; Watcom C library puts_ (module puts, clib3r.lib 10.5)
+L088FC	exit_	; Watcom C library exit_ (module exit, clib3r.lib 10.5)
+L0892A	unlink_	; Watcom C library unlink_ (module unlnk, clib3r.lib 10.5)
+L08952	_dos_getdrive_	; Watcom C library _dos_getdrive_ (module drive386, clib3r.lib 10.5)
+L08966	_dos_setdrive_	; Watcom C library _dos_setdrive_ (module drive386, clib3r.lib 10.5)
+L0897A	_dos_findfirst_	; Watcom C library _dos_findfirst_ (module find386, clib3r.lib 10.5)
+L08997	_dos_findnext_	; Watcom C library _dos_findnext_ (module find386, clib3r.lib 10.5)
+L089B3	_dos_findclose_	; Watcom C library _dos_findclose_ (module find386, clib3r.lib 10.5)
+L089FC	getcwd_	; Watcom C library getcwd_ (module gtcwd, clib3r.lib 10.5)
+L08A84	time_	; Watcom C library time_ (module time, clib3r.lib 10.5)
+L08AB3	_localtime_	; Watcom C library _localtime_ (module localtim, clib3r.lib 10.5)
+L08B11	rename_	; Watcom C library rename_ (module renam, clib3r.lib 10.5)
+L08B4B	_nmalloc_	; Watcom C library _nmalloc_ (module nmalloc, clib3r.lib 10.5)
+L08C2E	getenv_	; Watcom C library getenv_ (module getenv, clib3r.lib 10.5)
+L08E9C	__FDFS	; Watcom C library __FDFS (module fdfs386, clib3r.lib 10.5)
+L08EFC	tolower_	; Watcom C library tolower_ (module tolower, clib3r.lib 10.5)
+L08F22	__set_EINVAL_	; Watcom C library __set_EINVAL_ (module seterrno, clib3r.lib 10.5)
+L08F3E	open_	; Watcom C library open_ (module open, clib3r.lib 10.5)
+L08F62	sopen_	; Watcom C library sopen_ (module open, clib3r.lib 10.5)
+L0914B	__set_binary_	; Watcom C library __set_binary_ (module open, clib3r.lib 10.5)
+L091B0	__allocfp_	; Watcom C library __allocfp_ (module allocfp, clib3r.lib 10.5)
+L09256	__freefp_	; Watcom C library __freefp_ (module allocfp, clib3r.lib 10.5)
+L0928F	__purgefp_	; Watcom C library __purgefp_ (module allocfp, clib3r.lib 10.5)
+L092AD	__chktty_	; Watcom C library __chktty_ (module chktty, clib3r.lib 10.5)
+L092E4	__flush_	; Watcom C library __flush_ (module flush, clib3r.lib 10.5)
+L093BD	lseek_	; Watcom C library lseek_ (module lseek, clib3r.lib 10.5)
+L09400	__close_	; Watcom C library __close_ (module _clse, clib3r.lib 10.5)
+L09435	_nfree_	; Watcom C library _nfree_ (module nfree, clib3r.lib 10.5)
+L094BC	__ioalloc_	; Watcom C library __ioalloc_ (module ioalloc, clib3r.lib 10.5)
+L09533	__qread_	; Watcom C library __qread_ (module qread, clib3r.lib 10.5)
+L09552	fgetc_	; Watcom C library fgetc_ (module fgetc, clib3r.lib 10.5)
+L095DB	__filbuf_	; Watcom C library __filbuf_ (module fgetc, clib3r.lib 10.5)
+L0960A	__fill_buffer_	; Watcom C library __fill_buffer_ (module fgetc, clib3r.lib 10.5)
+L096B6	__qwrite_	; Watcom C library __qwrite_ (module qwrit, clib3r.lib 10.5)
+L0972A	fputc_	; Watcom C library fputc_ (module fputc, clib3r.lib 10.5)
+L097CE	tell_	; Watcom C library tell_ (module tell, clib3r.lib 10.5)
+L097DF	fputs_	; Watcom C library fputs_ (module fputs, clib3r.lib 10.5)
+L09865	__set_errno_dos_	; Watcom C library __set_errno_dos_ (module dosret, clib3r.lib 10.5)
+L0993C	__clock_	; Watcom C library __clock_ (module clock, clib3r.lib 10.5)
+L09964	__doserror_	; Watcom C library __doserror_ (module error386, clib3r.lib 10.5)
+L09977	strncpy_	; Watcom C library strncpy_ (module strncpy, clib3r.lib 10.5)
+L0999C	__getctime_	; Watcom C library __getctime_ (module gtctm, clib3r.lib 10.5)
+L09A5F	mktime_	; Watcom C library mktime_ (module mktime, clib3r.lib 10.5)
+L09BB3	__CacheOSTZ_	; Watcom C library __CacheOSTZ_ (module tzset, clib3r.lib 10.5)
+L09F83	__brktime_	; Watcom C library __brktime_ (module gmtime, clib3r.lib 10.5)
+L0A098	_gmtime_	; Watcom C library _gmtime_ (module gmtime, clib3r.lib 10.5)
+L0A0C3	__leapyear_	; Watcom C library __leapyear_ (module timeutil, clib3r.lib 10.5)
+L0A217	__isindst_	; Watcom C library __isindst_ (module timeutil, clib3r.lib 10.5)
+L0A50A	__MemAllocator	; Watcom C library __MemAllocator (module memalloc, clib3r.lib 10.5)
+L0A5B2	__MemFree	; Watcom C library __MemFree (module memalloc, clib3r.lib 10.5)
+L0A6FC	__FreeDPMIBlocks_	; Watcom C library __FreeDPMIBlocks_ (module grownear, clib3r.lib 10.5)
+L0A758	__ReAllocDPMIBlock_	; Watcom C library __ReAllocDPMIBlock_ (module grownear, clib3r.lib 10.5)
+L0A8CB	__LastFree_	; Watcom C library __LastFree_ (module grownear, clib3r.lib 10.5)
+L0AA9C	__ExpandDGROUP_	; Watcom C library __ExpandDGROUP_ (module grownear, clib3r.lib 10.5)
+L0AC68	strnicmp_	; Watcom C library strnicmp_ (module strnicmp, clib3r.lib 10.5)
+L0ADE8	__FDN	; Watcom C library __FDN (module fdn386, clib3r.lib 10.5)
+L0AF5F	__Init_Argv_	; Watcom C library __Init_Argv_ (module initargv, clib3r.lib 10.5)
+L0B113	isatty_	; Watcom C library isatty_ (module isatt, clib3r.lib 10.5)
+L0B13A	__IOMode_	; Watcom C library __IOMode_ (module iomode, clib3r.lib 10.5)
+L0B18F	__SetIOMode_	; Watcom C library __SetIOMode_ (module iomode, clib3r.lib 10.5)
+L0B1B0	memset_	; Watcom C library memset_ (module set386, clib3r.lib 10.5)
+L0B1C8	__InitFiles_	; Watcom C library __InitFiles_ (module initfile, clib3r.lib 10.5)
+L0B2AD	__flushall_	; Watcom C library __flushall_ (module flushall, clib3r.lib 10.5)
+L0B2DC	getche_	; Watcom C library getche_ (module gtche, clib3r.lib 10.5)
+L0B2F9	intdos_	; Watcom C library intdos_ (module intd386, clib3r.lib 10.5)
+L0B357	__setenvp_	; Watcom C library __setenvp_ (module setenvp, clib3r.lib 10.5)
+L0B5F2	__FDC	; Watcom C library __FDC (module fdc386, clib3r.lib 10.5)
+L0B62A	__FDD	; Watcom C library __FDD (module div386, clib3r.lib 10.5)
+L0B9ED	__FDM	; Watcom C library __FDM (module fdmth386, clib3r.lib 10.5)
+L0BB90	__STOSB	; Watcom C library __STOSB (module __stos, clib3r.lib 10.5)
+L0BBC7	__STOSD	; Watcom C library __STOSD (module __stos, clib3r.lib 10.5)
+L0BC38	__fatal_runtime_error_	; Watcom C library __fatal_runtime_error_ (module xmsg, clib3r.lib 10.5)
+L0BC67	F8OverFlow	; Watcom C library F8OverFlow (module fstat386, clib3r.lib 10.5)
+L0BDC7	__fdiv_fpr	; Watcom C library __fdiv_fpr (module chipd32, clib3r.lib 10.5)
+L0C289	__fdiv_chk	; Watcom C library __fdiv_chk (module chipd32, clib3r.lib 10.5)
+L0C29C	__fdiv_m32	; Watcom C library __fdiv_m32 (module chipd32, clib3r.lib 10.5)
+L0C2E8	__fdiv_m64	; Watcom C library __fdiv_m64 (module chipd32, clib3r.lib 10.5)
+L0C334	__fdiv_m32r	; Watcom C library __fdiv_m32r (module chipd32, clib3r.lib 10.5)
+L0C380	__fdiv_m64r	; Watcom C library __fdiv_m64r (module chipd32, clib3r.lib 10.5)
+L0C3CC	__EnterWVIDEO_	; Watcom C library __EnterWVIDEO_ (module enterdb, clib3r.lib 10.5)
+L0C3FB	__init_8087_	; Watcom C library __init_8087_ (module chk8087, clib3r.lib 10.5)
+L0C436	__chk8087_	; Watcom C library __chk8087_ (module chk8087, clib3r.lib 10.5)
+L0C47C	verify_pentium_fdiv_bug_	; Watcom C library verify_pentium_fdiv_bug_ (module chipbug, clib3r.lib 10.5)
+L0008B	__x386_init	; Watcom C run-time __x386_init (module cstrtx32, cstrtx3r.obj 10.5)
+L001EE	__do_exit_with_msg__	; Watcom C run-time __do_exit_with_msg__ (module cstrtx32, cstrtx3r.obj 10.5)
+L00212	__exit_	; Watcom C run-time __exit_ (module cstrtx32, cstrtx3r.obj 10.5)
+L0023A	__brk_	; Watcom C run-time __brk_ (module cstrtx32, cstrtx3r.obj 10.5)
+L00272	__Int21_	; Watcom C run-time __Int21_ (module cstrtx32, cstrtx3r.obj 10.5)
+L08C8F	strtod_	; Watcom C run-time strtod_ (module strtod, math3r.lib 10.5)
+L0ADF7	_Scale_	; Watcom C run-time _Scale_ (module scale, math3r.lib 10.5)
+L0B466	__Rnd2Int	; Watcom C run-time __Rnd2Int (module i64ts386, math3r.lib 10.5)
+L0B4D1	__Bin2String	; Watcom C run-time __Bin2String (module i64ts386, math3r.lib 10.5)
+# -- Watcom run-time: internal routines of matched modules
+L0808E	fopen_D1	; Watcom C run-time: internal routine of module fopen (+D1, clib3r.lib 10.5)
+L08195	fopen_1D8	; Watcom C run-time: internal routine of module fopen (+1D8, clib3r.lib 10.5)
+L08281	fclose_42	; Watcom C run-time: internal routine of module fclose (+42, clib3r.lib 10.5)
+L0871D	fseek_0	; Watcom C run-time: internal routine of module fseek (+0, clib3r.lib 10.5)
+L088FB	exit_0	; Watcom C run-time: internal routine of module exit (+0, clib3r.lib 10.5)
+L08914	exit_19	; Watcom C run-time: internal routine of module exit (+19, clib3r.lib 10.5)
+L089B6	find386_3C	; Watcom C run-time: internal routine of module find386 (+3C, clib3r.lib 10.5)
+L089D9	find386_5F	; Watcom C run-time: internal routine of module find386 (+5F, clib3r.lib 10.5)
+L08F0F	seterrno_5	; Watcom C run-time: internal routine of module seterrno (+5, clib3r.lib 10.5)
+L08F1B	seterrno_11	; Watcom C run-time: internal routine of module seterrno (+11, clib3r.lib 10.5)
+L08F32	seterrno_28	; Watcom C run-time: internal routine of module seterrno (+28, clib3r.lib 10.5)
+L09861	dosret_7	; Watcom C run-time: internal routine of module dosret (+7, clib3r.lib 10.5)
+L098D6	clock_0	; Watcom C run-time: internal routine of module clock (+0, clib3r.lib 10.5)
+L09931	clock_5B	; Watcom C run-time: internal routine of module clock (+5B, clib3r.lib 10.5)
+L09C1F	tzset_6C	; Watcom C run-time: internal routine of module tzset (+6C, clib3r.lib 10.5)
+L09C64	tzset_B1	; Watcom C run-time: internal routine of module tzset (+B1, clib3r.lib 10.5)
+L09C88	tzset_D5	; Watcom C run-time: internal routine of module tzset (+D5, clib3r.lib 10.5)
+L09DB1	tzset_1FE	; Watcom C run-time: internal routine of module tzset (+1FE, clib3r.lib 10.5)
+L0A0FE	timeutil_3B	; Watcom C run-time: internal routine of module timeutil (+3B, clib3r.lib 10.5)
+L0A1E3	timeutil_120	; Watcom C run-time: internal routine of module timeutil (+120, clib3r.lib 10.5)
+L0A4DA	timeutil_417	; Watcom C run-time: internal routine of module timeutil (+417, clib3r.lib 10.5)
+L0A6BD	grownear_0	; Watcom C run-time: internal routine of module grownear (+0, clib3r.lib 10.5)
+L0A857	grownear_19A	; Watcom C run-time: internal routine of module grownear (+19A, clib3r.lib 10.5)
+L0A91B	grownear_25E	; Watcom C run-time: internal routine of module grownear (+25E, clib3r.lib 10.5)
+L0A9EC	grownear_32F	; Watcom C run-time: internal routine of module grownear (+32F, clib3r.lib 10.5)
+L0ABE8	grownear_52B	; Watcom C run-time: internal routine of module grownear (+52B, clib3r.lib 10.5)
+L0AD97	amodf386_DB	; Watcom C run-time: internal routine of module amodf386 (+DB, clib3r.lib 10.5)
+L0B020	initargv_C1	; Watcom C run-time: internal routine of module initargv (+C1, clib3r.lib 10.5)
+L0B23F	ioexit_0	; Watcom C run-time: internal routine of module ioexit (+0, clib3r.lib 10.5)
+L0B250	ioexit_11	; Watcom C run-time: internal routine of module ioexit (+11, clib3r.lib 10.5)
+L0BCB0	chipd32_0	; Watcom C run-time: internal routine of module chipd32 (+0, clib3r.lib 10.5)
+L0BDD1	chipd32_121	; Watcom C run-time: internal routine of module chipd32 (+121, clib3r.lib 10.5)
+L0BDD7	chipd32_127	; Watcom C run-time: internal routine of module chipd32 (+127, clib3r.lib 10.5)
+L0BDDC	chipd32_12C	; Watcom C run-time: internal routine of module chipd32 (+12C, clib3r.lib 10.5)
+L0BDE2	chipd32_132	; Watcom C run-time: internal routine of module chipd32 (+132, clib3r.lib 10.5)
+L0BDE7	chipd32_137	; Watcom C run-time: internal routine of module chipd32 (+137, clib3r.lib 10.5)
+L0BDED	chipd32_13D	; Watcom C run-time: internal routine of module chipd32 (+13D, clib3r.lib 10.5)
+L0BDF3	chipd32_143	; Watcom C run-time: internal routine of module chipd32 (+143, clib3r.lib 10.5)
+L0BDF9	chipd32_149	; Watcom C run-time: internal routine of module chipd32 (+149, clib3r.lib 10.5)
+L0BDFF	chipd32_14F	; Watcom C run-time: internal routine of module chipd32 (+14F, clib3r.lib 10.5)
+L0BE1B	chipd32_16B	; Watcom C run-time: internal routine of module chipd32 (+16B, clib3r.lib 10.5)
+L0BE20	chipd32_170	; Watcom C run-time: internal routine of module chipd32 (+170, clib3r.lib 10.5)
+L0BE36	chipd32_186	; Watcom C run-time: internal routine of module chipd32 (+186, clib3r.lib 10.5)
+L0BE3B	chipd32_18B	; Watcom C run-time: internal routine of module chipd32 (+18B, clib3r.lib 10.5)
+L0BE57	chipd32_1A7	; Watcom C run-time: internal routine of module chipd32 (+1A7, clib3r.lib 10.5)
+L0BE67	chipd32_1B7	; Watcom C run-time: internal routine of module chipd32 (+1B7, clib3r.lib 10.5)
+L0BE7B	chipd32_1CB	; Watcom C run-time: internal routine of module chipd32 (+1CB, clib3r.lib 10.5)
+L0BE8B	chipd32_1DB	; Watcom C run-time: internal routine of module chipd32 (+1DB, clib3r.lib 10.5)
+L0BEAB	chipd32_1FB	; Watcom C run-time: internal routine of module chipd32 (+1FB, clib3r.lib 10.5)
+L0BEB0	chipd32_200	; Watcom C run-time: internal routine of module chipd32 (+200, clib3r.lib 10.5)
+L0BECA	chipd32_21A	; Watcom C run-time: internal routine of module chipd32 (+21A, clib3r.lib 10.5)
+L0BECF	chipd32_21F	; Watcom C run-time: internal routine of module chipd32 (+21F, clib3r.lib 10.5)
+L0BEEF	chipd32_23F	; Watcom C run-time: internal routine of module chipd32 (+23F, clib3r.lib 10.5)
+L0BF03	chipd32_253	; Watcom C run-time: internal routine of module chipd32 (+253, clib3r.lib 10.5)
+L0BF1B	chipd32_26B	; Watcom C run-time: internal routine of module chipd32 (+26B, clib3r.lib 10.5)
+L0BF2F	chipd32_27F	; Watcom C run-time: internal routine of module chipd32 (+27F, clib3r.lib 10.5)
+L0BF4F	chipd32_29F	; Watcom C run-time: internal routine of module chipd32 (+29F, clib3r.lib 10.5)
+L0BF54	chipd32_2A4	; Watcom C run-time: internal routine of module chipd32 (+2A4, clib3r.lib 10.5)
+L0BF6E	chipd32_2BE	; Watcom C run-time: internal routine of module chipd32 (+2BE, clib3r.lib 10.5)
+L0BF73	chipd32_2C3	; Watcom C run-time: internal routine of module chipd32 (+2C3, clib3r.lib 10.5)
+L0BF93	chipd32_2E3	; Watcom C run-time: internal routine of module chipd32 (+2E3, clib3r.lib 10.5)
+L0BFA7	chipd32_2F7	; Watcom C run-time: internal routine of module chipd32 (+2F7, clib3r.lib 10.5)
+L0BFBF	chipd32_30F	; Watcom C run-time: internal routine of module chipd32 (+30F, clib3r.lib 10.5)
+L0BFD3	chipd32_323	; Watcom C run-time: internal routine of module chipd32 (+323, clib3r.lib 10.5)
+L0BFF3	chipd32_343	; Watcom C run-time: internal routine of module chipd32 (+343, clib3r.lib 10.5)
+L0BFF8	chipd32_348	; Watcom C run-time: internal routine of module chipd32 (+348, clib3r.lib 10.5)
+L0C012	chipd32_362	; Watcom C run-time: internal routine of module chipd32 (+362, clib3r.lib 10.5)
+L0C017	chipd32_367	; Watcom C run-time: internal routine of module chipd32 (+367, clib3r.lib 10.5)
+L0C037	chipd32_387	; Watcom C run-time: internal routine of module chipd32 (+387, clib3r.lib 10.5)
+L0C04B	chipd32_39B	; Watcom C run-time: internal routine of module chipd32 (+39B, clib3r.lib 10.5)
+L0C063	chipd32_3B3	; Watcom C run-time: internal routine of module chipd32 (+3B3, clib3r.lib 10.5)
+L0C077	chipd32_3C7	; Watcom C run-time: internal routine of module chipd32 (+3C7, clib3r.lib 10.5)
+L0C097	chipd32_3E7	; Watcom C run-time: internal routine of module chipd32 (+3E7, clib3r.lib 10.5)
+L0C09C	chipd32_3EC	; Watcom C run-time: internal routine of module chipd32 (+3EC, clib3r.lib 10.5)
+L0C0B6	chipd32_406	; Watcom C run-time: internal routine of module chipd32 (+406, clib3r.lib 10.5)
+L0C0BB	chipd32_40B	; Watcom C run-time: internal routine of module chipd32 (+40B, clib3r.lib 10.5)
+L0C0DB	chipd32_42B	; Watcom C run-time: internal routine of module chipd32 (+42B, clib3r.lib 10.5)
+L0C0EF	chipd32_43F	; Watcom C run-time: internal routine of module chipd32 (+43F, clib3r.lib 10.5)
+L0C107	chipd32_457	; Watcom C run-time: internal routine of module chipd32 (+457, clib3r.lib 10.5)
+L0C11B	chipd32_46B	; Watcom C run-time: internal routine of module chipd32 (+46B, clib3r.lib 10.5)
+L0C13B	chipd32_48B	; Watcom C run-time: internal routine of module chipd32 (+48B, clib3r.lib 10.5)
+L0C140	chipd32_490	; Watcom C run-time: internal routine of module chipd32 (+490, clib3r.lib 10.5)
+L0C15A	chipd32_4AA	; Watcom C run-time: internal routine of module chipd32 (+4AA, clib3r.lib 10.5)
+L0C15F	chipd32_4AF	; Watcom C run-time: internal routine of module chipd32 (+4AF, clib3r.lib 10.5)
+L0C17F	chipd32_4CF	; Watcom C run-time: internal routine of module chipd32 (+4CF, clib3r.lib 10.5)
+L0C193	chipd32_4E3	; Watcom C run-time: internal routine of module chipd32 (+4E3, clib3r.lib 10.5)
+L0C1AB	chipd32_4FB	; Watcom C run-time: internal routine of module chipd32 (+4FB, clib3r.lib 10.5)
+L0C1BF	chipd32_50F	; Watcom C run-time: internal routine of module chipd32 (+50F, clib3r.lib 10.5)
+L0C1DF	chipd32_52F	; Watcom C run-time: internal routine of module chipd32 (+52F, clib3r.lib 10.5)
+L0C1E4	chipd32_534	; Watcom C run-time: internal routine of module chipd32 (+534, clib3r.lib 10.5)
+L0C1FE	chipd32_54E	; Watcom C run-time: internal routine of module chipd32 (+54E, clib3r.lib 10.5)
+L0C203	chipd32_553	; Watcom C run-time: internal routine of module chipd32 (+553, clib3r.lib 10.5)
+L0C223	chipd32_573	; Watcom C run-time: internal routine of module chipd32 (+573, clib3r.lib 10.5)
+L0C237	chipd32_587	; Watcom C run-time: internal routine of module chipd32 (+587, clib3r.lib 10.5)
+L0C24F	chipd32_59F	; Watcom C run-time: internal routine of module chipd32 (+59F, clib3r.lib 10.5)
+L0C263	chipd32_5B3	; Watcom C run-time: internal routine of module chipd32 (+5B3, clib3r.lib 10.5)
+L0C276	chipd32_5C6	; Watcom C run-time: internal routine of module chipd32 (+5C6, clib3r.lib 10.5)
+L00101	cstrtx32_E1	; Watcom C run-time: internal routine of module cstrtx32 (+E1, cstrtx3r.obj 10.5)
+L00180	cstrtx32_160	; Watcom C run-time: internal routine of module cstrtx32 (+160, cstrtx3r.obj 10.5)
+L00230	cstrtx32_210	; Watcom C run-time: internal routine of module cstrtx32 (+210, cstrtx3r.obj 10.5)
+# -- carried over (later pass)
+L0061D	stmt_done	; err_resume target in pass 1: after a statement (or an error),
+L0221D	def_done	; Return point after a .def ... .endef: free the work block.
+L060B5	p2_loop	; Pass 2 main loop: next record of the temporary stream.
+L065D7	obj_rec3e_hdr	; obj_emit step: record 3Eh header.
+L065E6	obj_rec3e_val	; obj_emit step: 4-byte value of record 3Eh.
+L06607	obj_rec40_hdr	; obj_emit step: record 40h header.
+L06616	obj_rec40_val	; obj_emit step: value of record 40h.
+L06618	p2_rec48	; Record (new in 2.x): object record 48h with a 4-byte value.
+L06637	obj_rec48_hdr	; obj_emit step: record 48h header.
+L06646	obj_rec48_val	; obj_emit step: value of record 48h.
+L06667	obj_rec42_hdr	; obj_emit step: record 42h header.
+L06676	obj_rec42_val	; obj_emit step: value of record 42h.
+L07334	tree_unresolved	; tree_value: token type new in 2.x, always unresolved (-1).
+L07629	obj_patch_body	; obj_emit step: PATCH record type, offset and expression.
+L0763E	obj_step_done	; obj_emit step that does nothing (end of a record).
+# -- hand-named (batch 1): SN routines the aligner missed (same callee position as 2.21), new 2.34 routines, small run-time pieces
+L03211	emit_rtype	; Encode a register operand at the shift in BL into the op-code.
+L0325C	emit_imm16	; Emit a 16-bit immediate field (constant, or an expression record).
+L0158E	tmp_put_expr	; Write an expression record for the current PC to the temporary stream.
+L05D05	emit_long	; Emit the 32-bit word EAX to the section buffer and advance
+; the PC (counts down the HI/LO hazard window).
+L05C79	fill_delay	; Reorder mode: fill a branch delay slot with a nop.
+L06990	lnk_flush	; Write the LNK record buffer (in src_buf) to the object file.
+L01618	pass1_end_files	; Write the object file trailer and close the temporary / object files.
+L07B2F	file_write	; Write EBX bytes at EAX to the file ECX (Watcom fwrite); fatal on error.
+L07AD9	file_open	; Open the file named at EAX for reading ("rb"). CF clear if opened.
+L07AFE	file_read	; Read EBX bytes to EAX from the file ECX (Watcom fread).
+L07B0A	file_create	; Create the file named at EAX for writing ("wb").
+L07B51	file_close	; Close the file EAX (Watcom fclose); report an error if it fails.
+L0168E	tmp_write_data	; Write a data record header (count CX) and the bytes to the object file.
+L016CA	tmp_write_space	; Write a space record (EAX bytes) to the object file and advance the PC.
+L00D2D	close_source	; Close the current include file, if any.
+L00D46	close_sources	; Close every open include file (end of pass 1 or error exit).
+L00F55	read_line	; Next source line: break check every 500 lines, line counting.
+L0053C	heap_grow	; Allocate EAX bytes from the C heap and add them to the free list.
+L00E95	refill_source	; Move the source buffer's last 3000h bytes down and read the next block.
+L05D5C	check_load_hazard	; New in 2.34: if the register in DL is the target of the
+; previous load, emit a nop (load delay slot).
+L05C98	wait_hilo	; New in 2.34: emit nops until the HI/LO hazard window has passed.
+L05CF8	emit_hilo	; New in 2.34: emit a mult/div op-code and open the HI/LO hazard window.
+L0176B	branch_far_mark	; New in 2.34: before a branch, write an 0F6h temporary record
+; if the PC is 7C00h or more past the branch base.
+L00551	asm_main	; The assembler's main program (called from the C main).
+L07E7C	main_	; C main (Watcom register convention): calls asm_main.
+L0051C	build_cmd_tail	; Join the C argv strings with spaces into the command tail buffer.
+L002D7	x32_trap_entry	; FlashTek X-32: save all registers and handle a processor exception.
+L0127F	msg_format	; report_msg: expand the %-style escapes of a message.
+L068AE	copy_pstring	; Copy the length-prefixed string at ESI to EDI.
+L07FBC	rt_null_rtn	; Watcom run-time: empty initialiser (init table entry).
+L0894C	clock_	; Watcom C library clock() (jumps to __clock_).
+L08B3F	__get_errno_ptr_	; Watcom C library: address of errno.
+L08B45	__get_doserrno_ptr_	; Watcom C library: address of _doserrno.
+L08EE8	stackavail_	; Watcom C library stackavail(): ESP minus the stack low limit.
+L08EF1	rt_set_fmode	; Watcom run-time: default file mode 8000h (called from __CMain).
+L092DE	getpid_	; Watcom C library getpid() (for temporary file names).
+L094B7	remove_	; Watcom C library remove() (jumps to unlink_).
+L0AC65	__nmemneed_	; Watcom C library: out-of-memory hook, returns 0 (no more memory).
+L0C4D1	rt_call_fpe	; Watcom run-time: call the floating point exception handler.
+L0C4D8	rt_null_fini	; Watcom run-time: empty finaliser (fini table entry).
+L0C4DA	rt_fpu_type	; Watcom run-time: identify the coprocessor (fninit / fdiv probe); result in AX.

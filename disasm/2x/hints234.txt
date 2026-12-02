@@ -1,0 +1,3 @@
+# Hints for the 2.34 symboliser (tools/aspsx/emit32.py --hints)
+# ptrarg <routine> <register>: the register is a pointer parameter
+ptrarg 7B2F eax    # write EBX bytes from [EAX] to the object file (Watcom fwrite)

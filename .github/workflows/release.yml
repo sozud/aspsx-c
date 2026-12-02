@@ -1,0 +1,74 @@
+name: Release
+
+# Push a tag like v1.0.0: every platform is built and tested, then a GitHub
+# release is created with the binaries attached.
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    name: ${{ matrix.name }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      matrix:
+        include:
+          - { name: linux-x86_64, os: ubuntu-latest, cflags: '-O2 -static', exe: '' }
+          - { name: macos-arm64, os: macos-latest, cflags: '-O2', exe: '' }
+          - { name: macos-x86_64, os: macos-13, cflags: '-O2', exe: '' }
+    steps:
+      - uses: actions/checkout@v4
+      - run: make CFLAGS="${{ matrix.cflags }}"
+      - run: make check
+      - run: |
+          mkdir dist
+          cp build/aspsx dist/aspsx
+          cp README.md LICENSE dist/ 2>/dev/null || true
+          tar -C dist -czf aspsx-${{ github.ref_name }}-${{ matrix.name }}.tar.gz .
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.name }}
+          path: aspsx-*.tar.gz
+
+  windows:
+    name: windows-x86_64
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: msys2 {0}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: msys2/setup-msys2@v2
+        with:
+          msystem: UCRT64
+          install: make zip mingw-w64-ucrt-x86_64-gcc mingw-w64-ucrt-x86_64-python
+      - run: make EXE=.exe CFLAGS="-O2 -static"
+      - run: make EXE=.exe check
+      - run: |
+          mkdir dist
+          cp build/aspsx.exe dist/
+          cp README.md LICENSE dist/ 2>/dev/null || true
+          (cd dist && zip -r ../aspsx-${{ github.ref_name }}-windows-x86_64.zip .)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows-x86_64
+          path: aspsx-*.zip
+
+  release:
+    needs: [build, windows]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cd dist
+          sha256sum aspsx-* > SHA256SUMS
+          gh release create "${{ github.ref_name }}" --repo "${{ github.repository }}" \
+            --title "${{ github.ref_name }}" --generate-notes aspsx-* SHA256SUMS
