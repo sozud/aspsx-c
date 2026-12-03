@@ -1,0 +1,2 @@
+# Hints for the 2.08 symboliser (tools/aspsx/emit32x.py --hints)
+immsym DC          # x32_trap_handler: mov edx, offset x32_trap_entry (2.34 shows it)

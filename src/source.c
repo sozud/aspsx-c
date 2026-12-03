@@ -89,7 +89,7 @@ static bool fold_case(char* path) {
 #endif
 
 /* A DOS file name ('\' separators) opened on the host. */
-static FILE* open_dos(const char* name) {
+FILE* open_dos(const char* name) {
     char host[LINE_MAX + 256];
 
     /* a drive and the root ("C:\") stand for the current directory, as in
@@ -170,7 +170,7 @@ static void dgroup_tables(struct aspsx* a) {
 bool open_source(struct aspsx* a, unsigned file_no) {
     if (a->v->full_names) { /* 2.x: the name becomes its full path */
         char* full = xrealloc(NULL, 0x60 + LINE_MAX);
-        full_path(a->file_names[file_no], full, a->v->path_case);
+        full_path(a->file_names[file_no], full, a->v);
         a->file_names[file_no] = full;
     }
     FILE* f = open_dos(a->file_names[file_no]);
@@ -302,7 +302,8 @@ next:
                 /* at the start the original tests the byte before
                  * line_buf, never a space */
                 if ((keep > 0 || a->v->all_blank_runs) &&
-                    (d == a->line_buf || d[-1] != ' ')) {
+                    (d == a->line_buf ||
+                     (d[-1] != ' ' && (d[-1] != ',' || !a->v->comma_blanks)))) {
                     keep--;
                     *d++ = ' ';
                 }

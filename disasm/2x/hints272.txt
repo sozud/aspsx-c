@@ -1,0 +1,25 @@
+# Hints for the 2.72D symboliser (tools/aspsx/emit32x.py --hints), from
+# tools/aspsx/symcheck.py against the Win32 2.67 / 2.77 sources
+# ptrarg <routine> <register>: the register is a pointer parameter
+ptrarg AEEE eax    # file_write: write EBX bytes from [EAX] (Watcom fwrite)
+# nosym <insn>: a number that equals an address by chance
+nosym 485C         # op_daddu: op-code 6400h (= image offset of op_madu)
+nosym 4887         # op_daddiu: the same
+nosym 4B97         # op_dsubu: the same
+nosym 4BC2         # op_dsubiu: the same
+nosym B497         # fopen: push 180h (permission bits)
+nosym CFA3         # mktime: 86400 seconds per day (15180h, inside the BSS range)
+nosym CFE4
+nosym CFFF
+nosym D42C         # __brktime: 86400 again
+nosym D43A
+nosym D449
+nomem D422         # __brktime: lea esi, [edx+86400]
+# immsym <insn>: an address the analysis does not see
+immsym 100E5       # __init_8087_: mov edx, offset (fnsave helper)
+immsym 100EA       # __init_8087_: mov ebx, offset (frstor helper)
+# seed <addr>: code to decode that the gap scan leaves as bytes
+seed B248          # interrupt stub 1 the extender calls (x32.REFS fields 0xDD7 / 0x4627)
+seed B259          # interrupt stub 2 (fields 0x1FCB / 0x3323)
+seed AB4D          # parse_cmdline: mov esi, offset msg (unreachable, after stc / ret)
+seed 10088         # call dword ptr [hook] after a ret (unreachable)

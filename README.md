@@ -2,8 +2,9 @@
 
 A C implementation of ASPSX, the assembler from the Psy-Q Playstation SDK.
 The original binaries are handwritten ASM so this has an
-extensive test suite to ensure correctness. Currently supported versions: 1.05, 1.07, 2.21, 2.34,
-2.56.
+extensive test suite to ensure correctness. Supported versions: 1.05,
+1.07, 2.08, 2.21, 2.34, 2.56, 2.56D, 2.67, 2.72D, 2.77, 2.79, 2.79D, 2.81,
+2.86.
 
 ## Build
 
@@ -21,11 +22,9 @@ extensive test suite to ensure correctness. Currently supported versions: 1.05, 
 
 Details: [docs/options.md](docs/options.md).
 
-## Correctnesss
+## Correctness
 
 * Differences that remain are on inputs the originals reject or crash on [docs/known-differences.md](docs/known-differences.md).
-* ASPSX 2.56's FPU and MIPS II-IV op-codes (unused by PlayStation code) are
-  not implemented.
 * Per-version behaviour: [docs/versions.md](docs/versions.md). 
 * Testing and
   coverage: [docs/testing.md](docs/testing.md), [docs/coverage.md](docs/coverage.md).

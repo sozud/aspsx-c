@@ -1,3 +1,26 @@
-# Hints for the 2.34 symboliser (tools/aspsx/emit32.py --hints)
+# Hints for the 2.34 symboliser (tools/aspsx/emit32x.py --hints),
+# from tools/aspsx/symcheck.py against 2.56 and the 2.56 DOS build
 # ptrarg <routine> <register>: the register is a pointer parameter
 ptrarg 7B2F eax    # write EBX bytes from [EAX] to the object file (Watcom fwrite)
+# nosym <insn>: a number that equals an address by chance
+nosym 1569         # tmp_put_line: cmp eax, 0FFFFh (16-bit range limit)
+nosym 6290         # p2_word_be: the same
+nosym 62AB         # p2_uword_be
+nosym 62EF         # p2_word
+nosym 6308         # p2_uword
+nosym 6441         # p2_word16_be
+nosym 6463         # p2_word16
+nosym 80F7         # fopen: push 180h (permission bits)
+nosym 9B19         # mktime: 86400 seconds per day
+nosym 9B5A
+nosym 9B75
+nosym 9FA2         # __brktime: 86400 again
+nosym 9FB0
+nosym 9FBF
+nomem 9F98         # __brktime: lea esi, [edx+86400]
+# immsym <insn>: an address the analysis does not see
+immsym C406        # __init_8087_: mov edx, offset (fnsave helper)
+immsym C40B        # __init_8087_: mov ebx, offset (frstor helper)
+# seed <addr>: dead code to decode (its address operands would stay fixed as bytes)
+seed 7941          # parse_cmdline: mov esi, offset msg (unreachable, after stc / ret)
+seed 7EB9          # interrupt stub 2 the extender calls (x32.REFS fields 0x1FCB / 0x3323)

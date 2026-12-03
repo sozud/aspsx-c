@@ -3,11 +3,15 @@
 The tests aim to reach every branch outcome of the original executables
 that can affect output. Coverage was measured by running the originals in
 an instrumented emulator over the test cases. What is not reached is
-listed here, grouped by reason.
+listed here, grouped by reason. The measuring tool (an emulator hook that
+records which block follows which, and a report listing every conditional
+branch and jump-table target with the outcomes reached) lives in the
+development repository: it needs the executables.
 
 * 1.05: 2124 of 2431 outcomes (87.4 %); everything not reached is in the
   1.05 tables below.
-* 2.21 / 2.34: see the 2.x section.
+* 2.08 / 2.21 / 2.34 / 2.56 / 2.67 / 2.72D / 2.77 / 2.79 / 2.81 / 2.86: see the
+  2.x section.
 
 ## 1.05: dead (no input can reach them)
 
@@ -67,27 +71,35 @@ See known-differences.md ("ASPSX in C (1.05)").
 |---|---|---|
 | p2_dbg_d8 04239, p2_dbg_d6 041AA | fall (flush the object buffer) | The original reads the flush offset from DGROUP instead of the record (a DS bug); what it writes then depends on unrelated memory. Needs -g and ~16 KB of PATCH records in one block. |
 
-## 2.x (2.21, 2.34, 2.56)
+## 2.x (2.08, 2.21, 2.34, 2.56, 2.67, 2.72D, 2.77, 2.79, 2.81, 2.86)
 
 Measured with the X-32 / Win32 emulators over the inputs each version's
 tests compare: 2.21 2288 of 2556 SN branch
-outcomes, 2.34 2334 of 2560, 2.56 2567 of 3725. Every 2.21 / 2.34
-outcome not reached is in a group below; 2.56 is only partly sorted.
+outcomes, 2.34 2334 of 2560, 2.56 3467 of 3725 (93.1 %, with the FPU /
+MIPS II–IV / R4650 op-codes), 2.67 3528 of 3786 (93.2 %), 2.77 3613 of 3869 (93.4 %), 2.79 3632 of
+3887 (93.4 %), 2.81 3690 of 3953 (93.3 %), 2.86 3766 of 4029 (93.5 %),
+2.08 1955 of 2215 (88.3 %; the same groups as 2.21), 2.72D 3527 of 3788
+(93.1 %; 2.08 and 2.72D over the tests and the library corpora). The DOS builds 2.56D / 2.79D have
+the Win32 builds' SN code and are not measured separately. Every outcome
+not reached is in a group below.
 
 | Group | Routines | Why not reached |
 |---|---|---|
-| Dead | p2_incbin, arith_scale, p2_ubyte, p2_sbyte, p2_word_be, p2_sword_be, p2_uword_be, p2_long_be, p2_tri*, p2_stri*, p2_utri*, p2_word16*, p2_jump26 | no producer of the record / operator |
-| Dead code | numbered labels nothing jumps to (2.34 L00C0A, L01663, L06D0B, L070ED; 2.21 L00A57, L014D0, L067E6, L06BC8, L0758D) | unreferenced |
+| Dead | 2.81 / 2.86 p2_dbg_da (and its p2_loop entry), p2_incbin, arith_scale, p2_ubyte, p2_sbyte, p2_word_be, p2_sword_be, p2_uword_be, p2_long_be, p2_tri*, p2_stri*, p2_utri*, p2_word16*, p2_jump26, 2.56 p2_jump26_be / p2_shift5_be | no producer of the record / operator (tmp_put_dbg_da is never called) |
+| Dead code | numbered labels nothing jumps to (2.34 L00C0A, L01663, L06D0B, L070ED; 2.21 L00A57, L014D0, L067E6, L06BC8, L0758D; 2.56 L401013, L40173C, L40219C, L40A7D1, L40ABC6, L405041, L4091C9, L4093A2; 2.67 the same at L401013, L40173C, L4021A4, L40A96D, L40AD9D, L4050AC, L409365, L40953E; 2.77 / 2.79 L401748, L4021B6, L4050E6, L409443, L40961C, L40AA5F, L40AE8F; 2.81 L40173F, L4021DC, L405181, L4096F7, L4098D0, L40ADA0, L40B20A and L40ADDA (eval_expr's second atom evaluator copy); 2.86 L40173F, L4021DC, L40524C, L409A2B, L409C04, L40B0F7, L40B131, L40B561; 2.08 L00A4E, L01393, L05741, L05B23, L064D8; 2.72D L00C3A, L016A2, L045AC, L08861, L08A3A, L09E7C, L0A2AC, get_env) | unreferenced |
 | Dead messages | report_msg %h, %f, unknown escape; fmt_int negative; fmt_uint zero; fmt_dec_far negative | the only %d is a character code; "Non-binary character following %%" is unreferenced |
 | Dead flags | sdiv32 `jo` and udiv_signs / udiv_signs2 / udiv32; dir_fra and open_source CF tests; dir_if after skip_block; tmp_copy_expr `loop`; the error check after end_pass1 | OF after `idiv` stays clear; parse_reg / full_path return CF clear; skip_block returns only `.else` / `.endif`; end_pass1 reports nothing |
-| Dead, as in 1.05 | vs_binop / dir_val / dir_beg / dir_ben / op_lco "no constant before the section"; align_long, skip_blanks, close_source, tmp_write_data, stmt_done, print_position, arith_symbol, eval_atom `0b` and end-of-line quote, next_statement empty line | see the 1.05 table |
+| 2.56 / 2.67 dead tests | operands_0 / operands_01 / opnds_f1 / opnds_fr fewer than one operand, opnds_f4 more than four; wait_hilo's second F_0DA68 test; 2.56 l.d warn_macro_disabled under macro (405A65); report_msg source echo off (401E79); op_li_s "Not implemented" / "li.s/d can only be used after a section has been declared" | the parser returns one to four operands; the window loop tests the flag just tested; the echo flag is never cleared; .rdata always exists and a section is always current |
+| Dead, as in 1.05 | vs_binop / dir_val / dir_beg / dir_ben / op_lco / cop_load_store / 2.81 op_la (op_dla) "no constant before the section"; align_long, skip_blanks, close_source, reread_source, tmp_write_data, stmt_done, print_position, arith_symbol, eval_atom `0b` and end-of-line quote, next_statement empty line; 2.56 asm_line blank run after a label, eval_atom register below the evaluation start (40A9B1) | see the 1.05 table |
+| 2.67 dead tests | emit_la 1Eh record (a non-constant offset in the base form is always `%lo`), emit_la "Illegal value" (offsets are range-checked before) | the unaligned macros route every other offset through emit_at_addr |
 | Dead `:` | asm_line: a label not ended by `:` | `:` is a symbol character only during `.def` / `.tag` |
+| Same target | asm_main: the `jne` after pass2 (2.34 006B7, 2.72D 006B7, 2.86 4011BC) | jumps to the next instruction; both outcomes are one edge |
 | Dead flush | p2_dbg_d6 flush | a section record always flushes just before |
-| No output effect | eval_atom register look-back (2.34 06E9E / 06EEB, 2.21 06979 / 069C6) | both outcomes continue alike |
+| Dead section | 2.56 lnk_functions / lnk_blocks start section 0 | pass 1 starts in `.text`: a function always has a section |
+| 2.72D / 2.77 dead token | tree_value's entry for token 0Ch (section start) | only 2.56 / 2.67's `$gp` patches wrote it; 2.72D / 2.77's carry the plain address (2.08 never writes it: no `$gp`) |
+| No output effect | eval_atom register look-back (2.34 06E9E / 06EEB, 2.21 06979 / 069C6); 2.56 mem_alloc / mem_free free-list search and merging; 2.77 mem_alloc growth by a request of 256 KB or more | both outcomes continue alike; no heap address reaches a 2.x object |
 | Jump tables | err_internal entries of tree_const / tree_value / arith_op / copy_tree / p2_loop; operator entries of the token dispatch and token entries of the operator dispatch | a site counts its whole table |
-| Harness | parse_cmdline: two leading blanks; the blank test after a source name's first character | the reference harness joined arguments with one blank |
+| Harness | parse_cmdline: two leading blanks; the blank test after a source name's first character; 2.67 - 2.86 `-P` ending the tail (the Win32 tail always ends in a blank); 2.56 full_path current directory ending in `\` | the reference harness joined arguments with one blank; wibo runs in a subdirectory, never a root |
 | Limits | next_macro_arg id wrap | the heap runs out (~27 K symbols) first |
-| DOS / extender | status_*, fmt_hex*, check_break, x32 handlers, start-up environment search, init, heap_grow, mem_alloc / mem_free failures, file_* and source read errors, "could not delete", print_str 0FFh (waits for a key), full_path outside the root directory, to_upper, build_cmd_tail empty tail | console, keyboard, memory, disk |
-| Original faults | stale `.def` writes (sym_lookup alias, arith_symbol flag 4), a block open at `.end`, 2.21 `.begin` outside a function, 2.56 `.begin` at a constant, 2.56 sgt with a symbol, the rest of a line after division by zero | see known-differences.md |
-| 2.56 out of scope | FPU op-codes and operands (`l.d` op_lco, `mov.fmt`, `trunc`), FP hazards, MIPS II–IV op-codes, R4650 `mul` / `mad` | not implemented |
-| 2.56 not yet sorted | error exits of cop_load_store, op_add, op_abs, op_beq, op_bgt, op_bgtz, op_bcf, op_c_, op_li_s, op_ulw, op_jal, parse_operand, eval_product, dir_def, dir_ende, dir_lin, dir_setv, dir_asciz, full_path, lnk_blocks / lnk_functions | to do |
+| DOS / extender | 2.72D to_upper on a lower-case letter (DOS paths are upper case), status_*, fmt_hex*, check_break, x32 handlers, start-up environment search, init, heap_grow, mem_alloc / mem_free failures, file_* and source read errors (refill_source, pass1_end_files), "could not delete", print_str 0FFh (waits for a key), full_path outside the root directory, to_upper, build_cmd_tail empty tail, 2.56 exit_program with a source / the object still open | console, keyboard, memory, disk |
+| Original faults | stale `.def` writes (sym_lookup alias, arith_symbol flag 4), a block open at `.end`, 2.21 `.begin` outside a function, 2.56 - 2.86 `.begin` at a constant, 2.56 - 2.77 and 2.72D sgt with a symbol (op_slt), 2.67 - 2.86 debug records before the first `.loc`, the rest of a line after division by zero | see known-differences.md |

@@ -211,6 +211,13 @@ static void copy_tree(struct aspsx* a, const uint8_t** pp) {
         obj16(a, lnk_id(a, a->sect_sym[get16(*pp)]));
         *pp += 2;
         return;
+    case 0x1A: /* asm: copy_hilo: the marker is left out */
+    case 0x1C:
+        if (!a->v->hilo)
+            break;
+        a->objlen--;
+        copy_tree(a, pp);
+        return;
     }
     asm_fatal(a, M_ASSEMBLER_INTERNAL_ERROR);
 }
@@ -286,6 +293,11 @@ static void apply_patch(struct aspsx* a, uint8_t type, uint16_t at) {
     case 0x54: /* p2_lo16 */
         patch16(a, at, lo);
         break;
+    case 0x64: /* asm: p2_gp_patch, p2_gp_patch66 (2.81) */
+    case 0x66:
+        if (a->v->gp_patch_error)
+            asm_fatal(a, M_INTERNAL_ERROR_GP);
+        /* fall through */
     default:
         a->err_arg[0].v = type / 2u;
         asm_fatal(a, M_INTERNAL_ERROR_PATCH_D); /* p2_bad_patch / not ported */
@@ -541,11 +553,11 @@ static void lnk_line(struct aspsx* a, uint16_t at) {
         type = d == 1 ? 0x32 : 0x34;
     }
     /* 2.x (asm p2_dbg_d8): the offset is taken before the flush, so it
-     * stays relative to the code before it */
+     * stays relative to the code before it (2.77: 0 after a flush) */
     uint16_t off = (uint16_t)(at - a->code_done);
     if (a->objlen >= a->v->obj_flush)
         flush_output(a, at);
-    if (!a->v->counter_ids)
+    if (!a->v->counter_ids || a->v->line_flush_0)
         off = (uint16_t)(at - a->code_done);
     obj8(a, type);
     obj16(a, off);
@@ -600,12 +612,24 @@ void pass2(struct aspsx* a) {
             uint16_t at = get16(p);
             const uint8_t *tree = p + 2, *q = tree;
             unsigned errors = a->error_count;
+            /* asm: tmp_eval (2.67): a jump, or a tree that starts with
+             * %hi / %lo (now a HI16 / LO16 patch), goes to the linker
+             * before the tree is looked at */
+            if (a->v->hilo &&
+                ((uint8_t)type == 0x4A || *tree == 0x1A || *tree == 0x1C)) {
+                if ((uint8_t)type != 0x4A)
+                    type = *tree == 0x1A ? 0x52 : 0x54;
+                obj_patch(a, (uint8_t)type, at, &q);
+                a->p2_pos = (size_t)(q - a->tmp);
+                p = a->tmp + a->p2_pos;
+                continue;
+            }
             uint16_t kind = tree_value(a, &q);
             /* the record ends after the tree */
             a->p2_pos = (size_t)(q - a->tmp);
             if (kind != EV_CONST ||
-                (a->v->counter_ids && (uint8_t)type == 0x4A)) {
-                /* 2.x (asm tmp_eval): a jump target is always left to the
+                (a->v->jump_record && (uint8_t)type == 0x4A)) {
+                /* 2.21 (asm tmp_eval): a jump target is always left to the
                  * linker (its top address bits) */
                 q = tree;
                 obj_patch(a, (uint8_t)type, at, &q);

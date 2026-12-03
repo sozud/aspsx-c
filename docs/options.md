@@ -4,9 +4,9 @@
 
 ## Choosing the version
 
-`--as=1.05`, `1.07`, `2.21`, `2.34` or `2.56` (also `105` ... `256`), or the
-environment variable `ASPSX_VERSION`. Without either, 1.07 is used. Every
-version behaves as its original executable does, including its messages,
+`--as=<version>` with a version from the table (also without the dot and
+in any case: `105`, `256d`), or the environment variable `ASPSX_VERSION`.
+Without either, 1.07 is used. Every version behaves as its original executable does, including its messages,
 console line ends and object layout; the differences are listed in
 [versions.md](versions.md).
 
@@ -14,9 +14,18 @@ console line ends and object layout; the differences are listed in
 |---|---|---|
 | 1.05 | Psy-Q 2.6 | DOS, 16-bit |
 | 1.07 | Psy-Q 3.0 | DOS, 16-bit |
+| 2.08 | Psy-Q of April 1995 | DOS extender (X-32) |
 | 2.21 | Psy-Q 3.3 | DOS extender (X-32) |
 | 2.34 | Psy-Q 3.5 / 3.6 | DOS extender (X-32) |
 | 2.56 | Psy-Q 4.0 | Win32 |
+| 2.56D | Psy-Q 4.0 | DOS build (ASPSXD.EXE, X-32) |
+| 2.67 | Psy-Q 4.1 | Win32 |
+| 2.72 | Psy-Q 4.3 | DOS build only (ASPSXD.EXE, banner 2.72D) |
+| 2.77 | Psy-Q 4.3 | Win32 |
+| 2.79 | Psy-Q 4.4 | Win32 |
+| 2.79D | DOS build of 2.79 | ASPSXD.EXE, X-32 |
+| 2.81 | Psy-Q 4.5 | Win32 |
+| 2.86 | Psy-Q 4.6 | Win32 |
 
 ## Options that are not in the original
 
@@ -35,10 +44,29 @@ original's option parser sees it, in any position.
 
 As the originals parse them (the parser is reproduced, quirks included):
 `-o<file>`, `-I<path>`, `-G<n>` (small data size; default 8),
-`-g` / `-g0` (debug records), `-q` (no banner), `-W` (no warnings),
-`-s <name>` (2.x: group and section-name prefix), `-0` (2.34 / 2.56: no
-divide checks), `-u` (1.07), `-a…`, `-D`, `-f`, `-K`, `-L`, `-R`, `-v`
-(accepted and ignored), and `@file` (arguments from a response file).
+`-g` / `-g0` (debug records; 2.81 always writes them and rejects `-g`,
+2.86 accepts `-g`, `-g0`, `-g1` with no effect), `-q` (no banner), `-W`
+(no warnings), `-s <name>` (2.x: group and section-name prefix), `-0`
+(2.34 on: no divide checks), `-mips1`…`-mips4`, `-mcpu=<cpu>`, `-m4650`,
+`-mfp32` / `-mfp64` (2.56 on: instruction set, CPU and FPU register
+size), `-P<dir>` (2.67 on: `.file` names as `<dir>` + the base name), `-u`
+(1.07), `-a…`, `-D`, `-f`, `-K`, `-L`, `-R`, `-v` (accepted and ignored),
+and `@file` (arguments from a response file).
+
+From 2.72D / 2.77:
+
+* `-x`: `.extern sym,size` with size up to `-G` is accessed `$gp`-relative,
+  unless the symbol is listed as NOGP. 2.77 takes the rest of the option
+  word as the next argument.
+* `-xname,...` (2.79 on): those names are NOGP; the list ends at a blank.
+  `-x@file` reads the names from a file.
+* INI file (2.77 on): `%SN_PATH%\SN.INI`, else `%PSYQ_PATH%\PSYQ.INI`;
+  `NOGP=` lines in its `[ASPSX]` section name NOGP symbols. No file: ignored.
+
+`-c` (2.86): a function's `.frame $sp,size` arms a 16-byte frame shrink of
+its first `addiu $sp,$sp,-n` / `addiu $sp,$sp,n` pair.
+
+Exact rules for each: [versions.md](versions.md).
 
 ## Environment the originals depended on
 
@@ -47,6 +75,7 @@ same way, so they can be set explicitly:
 
 | Variable | Default | Meaning |
 |---|---|---|
-| `ASPSX_CWD` | `C:\` | the current directory as the original saw it: 2.x writes full paths of source files into debug records and messages (under Wine-like loaders 2.56 sees e.g. `Z:\...`) |
+| `ASPSX_CWD` | `C:\` | the current directory as the original saw it: 2.x writes full paths of source files into debug records and messages (under Wine-like loaders the Win32 builds see e.g. `Z:\...`; the DOS builds print it upper case) |
+| `SN_PATH`, `PSYQ_PATH` | unset | 2.77 on: where the INI file is read from, as in the original |
 | `ASPSX_HEAP`, `ASPSX_HEAP_SIZE` | the DOS layout of a 640 KB machine | 1.x only: where DOS memory starts and how much is free (paragraphs). 1.x writes heap addresses into the object as symbol ids, and runs out of memory where the original did |
 | `ASPSX_TICKS` | 0 | the BIOS timer ticks reported as elapsed time in the summary line |

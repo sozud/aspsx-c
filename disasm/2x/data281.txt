@@ -1,0 +1,3 @@
+# ASPSX 2.81: data inside BEGTEXT that nothing else marks (emitpe --data)
+# lo hi (VA, hi exclusive)
+40BFC1 40BFCC	# read_ini_keys: keyword list "NOGP=",0,0, then its one-entry jump table

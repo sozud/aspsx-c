@@ -54,8 +54,10 @@
 #define M_ILLEGAL_USE_OF_REGISTER "Illegal use of register equate"
 #define M_XDEF_D_SYMBOL_N "XDEF'd symbol %n not defined"
 #define M_UNABLE_TO_OPEN_COMMAND "Unable to open command file"
+#define M_COULD_NOT_OPEN_X_FILE "Could not open file specified in -x option\r\n"
 #define M_TOO_MANY_INCLUDE_PATHS "Too many include paths specified"
 #define M_INTERNAL_ERROR_PATCH_D "internal error (patch %d)"
+#define M_INTERNAL_ERROR_GP "Internal error (gp) - please report"
 #define M_USER_PRESSED_BREAK_CTRL "User pressed break/Ctrl-C"
 #define M_ERROR_IN_FLOATING_POINT "Error in floating point number"
 #define M_OUT_OF_STACK_SPACE                                                   \
@@ -90,6 +92,12 @@
 #define M_ASSEMBLER_DOES_NOT_HAVE                                              \
     "Assembler does not have AT register available"
 #define M_MACRO_EXPANSION_IS_DISAB "Macro expansion is disabled"
+#define M_REGISTER_OPERANDS_MUST_D                                             \
+    "Register operands must differ in jalr instruction"
+#define M_ILLEGAL_USE_OF_FLOATING "Illegal use of floating point register"
+#define M_OPERAND_MUST_BE_A "Operand must be a floating point register"
+#define M_NOT_IMPLEMENTED "Not implemented"
+#define M_LI_S_D_CAN "li.s/d can only be used after a section has been declared"
 #define M_PSY_Q_PSX_VERSION_105 " Psy-Q PSX Version 1.05 "
 #define M_PSY_Q_PSX_VERSION_107 " Psy-Q PSX Version 1.07 "
 

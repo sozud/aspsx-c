@@ -1,0 +1,7 @@
+# Hints for the 2.21 symboliser (tools/aspsx/emit32x.py --hints),
+# from tools/aspsx/symcheck.py against 2.08, 2.34 and 2.56
+nosym 1F81         # dir_ende: cmp [edx+4], 6662h ("bf")
+nosym 26CD         # dir_lin: the same
+immsym DC          # x32_trap_handler: mov edx, offset x32_trap_entry
+seed 73F2          # parse_cmdline: mov esi, offset msg (unreachable, after stc / ret)
+seed 7C39          # interrupt stub 2 the extender calls (x32.REFS fields 0x1FCB / 0x3323)

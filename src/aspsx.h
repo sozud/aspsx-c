@@ -42,7 +42,7 @@ uint8_t sym_hash(const char* name, size_t* len);
 
 /* `*p` points just after the escape letter `c`; an octal escape reads more
  * digits from it. */
-uint8_t escape_char(int c, const char** p);
+uint8_t escape_char(int c, const char** p, bool octal3);
 
 /* `first`: value of the digit already read. Advances `*p` past the character
  * that ended the number. */
@@ -112,6 +112,7 @@ enum {                     /* symbol flags (asm: symbol block +6) */
        SYM_FUNC = 0x0100,
        SYM_SECTION = 0x1000,
        SYM_REGISTER = 0x2000,
+       SYM_NOGP = 0x4000, /* 2.77: never $gp-relative (INI NOGP=, -x) */
 };
 
 struct symbol {
@@ -182,12 +183,13 @@ enum { /* .def .bb / .eb / .bf / .ef markers */
        DEF_EF = 'e' | 'f' << 8,
 };
 
-struct file_rec { /* .file (asm: 65h-byte block) */
+struct file_rec { /* .file (asm: 65h-byte block; 2.67: 40Bh) */
     struct file_rec* next;
-    uint16_t seg, num;
-    uint16_t id; /* 2.x: the LNK id */
+    uint16_t seg;
+    uint32_t num; /* 1.x - 2.56: the low word */
+    uint16_t id;  /* 2.x: the LNK id */
     uint8_t len;
-    char path[640]; /* the original: 60h bytes, then the next block */
+    char path[0x4400]; /* the original: 60h (2.67: 400h) bytes, then on */
 };
 
 /* version.c */
@@ -204,8 +206,10 @@ struct aspsx_version {
                                function */
     bool opt_u;             /* -u accepted */
     bool counter_ids; /* 2.x: LNK ids from a counter, not heap addresses */
-    bool ctors;       /* 2.x: .ctors and .dtors sections */
-    bool full_names;  /* 2.x: sources known by their full path */
+    bool idiv;   /* 2.x: / and % by x86 idiv (remainder: sign of dividend) */
+    bool ctors;  /* 2.x: .ctors and .dtors sections */
+    bool octal3; /* 2.21: octal escapes of at most three digits */
+    bool full_names; /* 2.x: sources known by their full path */
     bool
         cop_operands; /* 2.x: coprocessor / lwl / lwr operands skip check_reg */
     const char* usage;     /* 2.x: the usage text (version line first) */
@@ -213,8 +217,8 @@ struct aspsx_version {
                               -name */
     bool opt_0;            /* 2.34: -0 */
     bool gp_rel;           /* 2.x: .sdata / .sbss accesses through $gp */
-    bool dirs_2x; /* 2.21: .if .else .endif .equ .fill .section .skip .title,
-                     bare .end */
+    bool dirs_2x;          /* 2.08: .skip .title */
+    bool cond_asm; /* 2.21: .if .else .endif .equ .fill .section, bare .end */
     bool imm_after_align_bug; /* 2.34: ALU immediate read from the code after
                                  padding */
     bool align_fill;          /* 2.34: .align's fill is any expression, used for
@@ -223,22 +227,22 @@ struct aspsx_version {
     bool tail_space;    /* 2.34: the command tail ends in a blank */
     bool branch_record; /* 2.56: a branch displacement is always a pass-2 record
                          */
-    bool cop2_window;   /* 2.56: cop2 waits two instructions after mtc2 / ctc2 /
-                           lwc2 */
     bool dirs_256;      /* 2.56: .bss .org .set mipsN */
     bool opt_m;         /* 2.56: -mipsN -mcpu= -m4650 -mfpNN */
-    bool tlb_ops;       /* 2.56: tlbp tlbr tlbwi tlbwr */
-    bool fmask;         /* 2.56: .fmask, function records 56h */
-    bool
-        macro_warns; /* 2.56: nomacro warns; multi-word in a delay slot warns */
-    bool delay_errors;      /* 2.56: no branch / jump in a delay slot */
-    bool unary_one_operand; /* 2.56: abs / neg / not rd */
-    bool fp_regs;           /* 2.56: $at, $f0-$f31, $fcc0-$fcc7 */
-    bool ops_2x;    /* 2.21: abs neg not rol ror set macros ul* us* lcop scop */
-    bool cop_kinds; /* 2.56: $at check skipped per operand kind */
-    bool local_99;  /* 2.56: local labels 0-99, "$_n_count" */
+    bool ops_256; /* 2.56: op-codes as in insn256.c (FPU, MIPS II-IV, R4650) */
+    bool fmask;   /* 2.56: .fmask, function records 56h */
+    bool fp_regs; /* 2.56: $at, $f0-$f31, $fcc0-$fcc7 */
+    bool ops_2x;  /* 2.21: abs neg not rol ror set macros ul* us* lcop scop */
+    bool lower_keywords;      /* 2.21: op-codes and directives in any case */
+    bool underscore_line;     /* 2.21: .bf line record at the last '_' label */
+    bool jump_record;         /* 2.21: j / jal to a constant: a patch record */
+    bool branch_sword;        /* 2.21: branch displacements: patch 1Eh (1Ah) */
+    bool extern_size;         /* 2.21: .extern name,size: an external */
+    bool div_break_bug;       /* 2.08: div overflow check "break" 1770h */
+    bool local_99;            /* 2.56: local labels 0-99, "$_n_count" */
     bool li_signed_first;     /* 2.56: li tries addiu first; macro warnings */
     bool path_case;           /* 2.56: full paths keep their case */
+    bool path_net_slash;      /* 2.34: "//" starts a network name too */
     bool text_mode_out;       /* 2.56: console output in text mode ("\r\r\n") */
     bool semicolon_same_line; /* 2.34: no new line number after ';' */
     bool hazards; /* 2.34: load-delay checks in the handlers, HI/LO window */
@@ -253,6 +257,40 @@ struct aspsx_version {
                            * (F6), the record stream never spills */
     bool indented_labels; /* 2.x: labels need ':', may be indented; keywords any
                              case */
+    bool hilo;            /* 2.67: %hi() / %lo() in expressions */
+    bool file_numbers; /* 2.67: every .file keeps its number, .loc finds it */
+    bool opt_P;        /* 2.67: -P<dir>: .file names as dir + base name */
+    bool lcomm_pow2; /* 2.67: .lcomm aligned to its size's power of 2 (<= 16) */
+    bool dshift32;   /* 2.67: dsll / dsrl / dsra 32..63 as the *32 forms */
+    bool imm_reg_op; /* 2.67: big addiu, subiu, ori via addu, subu, or */
+    bool ldc1_double;  /* 2.67: l.d / s.d / li.d are ldc1 / sdc1 */
+    bool unaligned_at; /* 2.67: ul* / us* base + offset through emit_at_addr */
+    bool set_imm_sign; /* 2.67: slt / set / bgt immediates: fixed signedness */
+    bool abs_no_at;    /* 2.67: abs without the $at check */
+    bool gprel;        /* 2.72: $gp accesses: patch 64h */
+    bool gp_sym_plus;  /* 2.77: sym+n through $gp too */
+    bool opt_x;        /* 2.77: -x: small .extern symbols through $gp */
+    bool opt_x_names;  /* 2.79: -xname,... / -x@file: NOGP names */
+    bool ini;          /* 2.77: [ASPSX] NOGP= in SN.INI / PSYQ.INI */
+    bool lf_messages;  /* 2.77: message texts end lines in LF */
+    bool dli;          /* 2.77: dli (MIPS III) */
+    bool unaligned_left;  /* 2.77: ulw / usw / uld / usd: left half first */
+    bool jr_no_rec;       /* 2.77: jr / jalr leave no record for wait_hilo */
+    bool line_flush_0;    /* 2.77: a line record after a flush: offset 0 */
+    bool debug_always;    /* 2.81: debug records without -g; -g unknown */
+    bool la_gp;           /* 2.81: la of a small symbol: addiu rt,$gp,sym */
+    bool ops_281;         /* 2.81: dabs, drem, dremu, dla */
+    bool dword;           /* 2.81: .dword */
+    bool ctors_rs;        /* 2.81: .ctors / .dtors (2.21 - 2.79: .ctot) */
+    bool comma_blanks;    /* 2.81: blanks after a comma dropped */
+    bool bf_keep_frame;   /* 2.81: .endef of a .bf leaves the frame register */
+    bool gp_patch_error;  /* 2.81: a known 64h / 66h patch: internal error */
+    bool opt_g_noop;      /* 2.86: -g, -g0, -g1 accepted and ignored */
+    bool opt_c;           /* 2.86: -c: frames 16 bytes smaller */
+    bool dli64;           /* 2.86: dli rt,0x... as a 64-bit literal */
+    bool div_imm;         /* 2.86: div rd,rs,imm; div $0,rs,rt; no checks for
+                             rt $at; ddiv / drem overflow via dsll32 */
+    bool dsub_negate;     /* 2.86: dsub / dsubu immediates negated */
     uint16_t word_at_10h; /* 2.21 / 2.34: a .begin at a constant takes its
                              section id from address 10h */
     uint16_t buf_size;    /* code / record buffer (1.x 2000h, 2.x 8000h) */
@@ -349,6 +387,10 @@ struct aspsx {
      * for what the original writes past their ends */
     char src_name[0x200], obj_name[0x200];
     char inc_paths[0x400 + 0x4000];
+    char file_prefix[0x4000]; /* 2.67: -P */
+    bool opt_x;               /* 2.77: -x */
+    bool cmd_ah; /* AH nonzero after parse_cmdline (left by -mips / -mfp /
+                    -m4650) */
 
     /* errors */
     unsigned error_count, warn_count, max_errors;
@@ -376,10 +418,11 @@ struct aspsx {
     char** file_names; /* per file number; 1.x: at most 0x200 */
     unsigned nfiles, file_no;
     uint32_t line_no, lines_total;
-    char line_buf[DM_SIZE];    /* a line can run to the end of dmem */
-    uint8_t dmem[DM_SIZE + 1]; /* src_buf ... (see struct source) */
-    size_t line_ptr;           /* next byte in dmem (asm: line_ptr) */
-    uint16_t* file_seg;        /* asm: file_names */
+    char line_buf[DM_SIZE];        /* a line can run to the end of dmem */
+    char cmd_tail[0x4000 + 0x100]; /* the joined arguments */
+    uint8_t dmem[DM_SIZE + 1];     /* src_buf ... (see struct source) */
+    size_t line_ptr;               /* next byte in dmem (asm: line_ptr) */
+    uint16_t* file_seg;            /* asm: file_names */
     unsigned files_cap;
     const char* line_start; /* the statement in the source (asm: D_15BC) */
     uint8_t xlat[256];      /* read_line's character table */
@@ -429,46 +472,58 @@ struct aspsx {
 
     /* instructions */
     uint8_t load_reg;  /* target of the last load (asm: load_reg) */
-    int op_reg[3];     /* operand registers or -1 */
-    size_t op_expr[3]; /* operand expressions (value-stack ends) or 0 */
+    int op_reg[4];     /* operand registers or -1 (2.56: four operands) */
+    size_t op_expr[4]; /* operand expressions (value-stack ends) or 0 */
     int op_count;
     /* shared encoder parameters; persist between statements as in the
      * original */
-    uint16_t alu_funct; /* R-type function (asm: D_848A) */
+    uint32_t alu_funct; /* R-type function (asm: D_848A; 2.56 G_413A30) */
     uint16_t alu_iop;   /* I-type op-code, high half (asm: D_848C) */
     bool imm_unsigned;
-    bool imm_negate;  /* asm: D_849C */
-    uint8_t imm_mode; /* asm: D_849E: IMM_* */
-    uint16_t
-        mem_op; /* load / store / branch op-code, high half (asm: D_8486) */
+    bool imm_negate;   /* asm: D_849C */
+    uint8_t imm_mode;  /* asm: D_849E: IMM_* */
+    uint32_t mem_op;   /* load / store / branch op-code, high half (asm: D_8486;
+                          2.56 G_413A2C, also whole FPU words) */
+    uint32_t zero_op;  /* 2.56: bgt / bge / ble / blt against 0 (asm D_0A424) */
     bool branch_swap;  /* asm: D_849F */
     bool mul_check;    /* mulo / mulou overflow check (asm: D_84A0) */
     bool div_quotient; /* div (mflo) vs rem (mfhi) (asm: D_849D) */
+    bool div64;        /* ddiv / drem (2.86 asm: D_414BFB -2 / 2) */
     uint8_t cop_unit;  /* asm: D_8499 */
     /* 2.x: check_reg is off for the operand being parsed (asm: D_0A43F) and
      * for the second one (D_0A440) */
     bool nocheck, nocheck2;
-    /* 2.56: operand n is a coprocessor / FP register: no $at check
-     * (asm D_0A41C[n]). Set by a cop handler for its next operand list,
-     * else cleared by parse_operands. */
+    /* 2.56: what operand n may be (general / FP register / either, set by
+     * use); an FP operand gets no $at check (asm D_0A41C[n]) */
     uint8_t cop_kind[4];
     uint8_t isa, isa_default; /* 2.56: MIPS level bit (asm D_0A5B4, D_0A43D) */
     uint32_t cpu;             /* 2.56: -mcpu (4650: no HI/LO window) */
     uint8_t fp_bits;          /* 2.56: -mfp32 / -mfp64 */
     uint8_t cop2_wait;        /* 2.56: the cop2 window (asm D_0A440) */
+    uint8_t fp_wait;          /* 2.56: the FP condition window (asm D_0A43F) */
     bool imm_neg_late; /* emit_imm16: negate the fitting constant (2.34 sub) */
     char group_name[0x100]; /* 2.x -s (asm D_0AA4C) */
     bool group_dash;        /* 2.34: -s -name */
     struct symbol* group;   /* (asm D_0A6BC) */
     struct symbol* gp_base; /* the section $gp addresses from (asm F_0E22C) */
     bool no_div_check;      /* -0 (asm F_0E287) */
+    /* 2.86 -c (asm: opt_compact_frames, shrink_frame, frame_size,
+     * frame_alloc_at, frame_free_at); an addiu word by pool block (pool_count:
+     * the current buffer) and offset */
+    bool opt_compact, shrink_frame;
+    int32_t frame_size;
+    struct frame_word {
+        bool set;
+        unsigned block;
+        size_t at;
+    } frame_alloc, frame_free;
     bool in_pass2;
     uint32_t cond_depth; /* 2.x: open .if blocks (asm D_0A5EC) */
     unsigned cond_file;  /* where the last skip started (asm D_0A6C0) */
     uint32_t cond_line;  /* (asm D_0A6C4) */
-    bool cop_kind_set;
-    int op_index;    /* the operand being parsed (asm D_0A441) */
-    uint8_t li_kind; /* 1.07 li.s / li.d: 's' or 'd' (asm: E_849B) */
+    int op_index;        /* 2.56: the operand being parsed (asm D_0A441) */
+    uint8_t li_kind;     /* 1.07 li.s / li.d: 's' or 'd' (asm: E_849B) */
+    bool la_lo;          /* 2.67: emit_la writes LO16 (asm: D_413AAE) */
     /* 2.34 hazards: the HI/LO window (asm: F_0DA70), the last instruction
      * is a branch wait_hilo may move (F_0DA68) with its record (F_0DA60;
      * F_0DA64: a branch, whose tree holds the pc), the last expression
@@ -531,8 +586,9 @@ void code_chain_begin(struct aspsx* a);
 
 /* dir.c */
 void dir_dispatch(struct aspsx* a, struct cursor* k);
+void frame_addiu(struct aspsx* a, uint32_t w);
 void dir_include(struct aspsx* a, struct cursor* k);
-void full_path(const char* in, char* out, bool keep_case);
+void full_path(const char* in, char* out, const struct aspsx_version* v);
 
 /* pass2.c */
 void pass2(struct aspsx* a);
@@ -545,9 +601,29 @@ void vs_new_slot(struct aspsx* a);
 uint32_t arith(struct aspsx* a, uint8_t op, uint32_t left, uint32_t right);
 
 /* insn.c */
+
+/* the value-stack entry ending at `end` */
+static inline uint8_t vtype(const struct aspsx* a, size_t end) {
+    return a->vs[(ptrdiff_t)end - 1];
+}
+static inline uint32_t vconst(const struct aspsx* a, size_t end) {
+    const uint8_t* b = a->vs + end - 5;
+    return (uint32_t)(b[0] | b[1] << 8 | b[2] << 16 | (uint32_t)b[3] << 24);
+}
+static inline bool fits16s(uint32_t v) {
+    return (uint32_t)(int32_t)(int16_t)v == v;
+}
+
 void op_dispatch(struct aspsx* a, struct cursor* k);
 void tmp_put_expr(struct aspsx* a, uint8_t type, size_t end);
 void emit_li(struct aspsx* a);
+void vs_push(struct aspsx* a, uint32_t v);
+void push_branch_base(struct aspsx* a);
+bool gp_relative(struct aspsx* a, size_t e);
+void gp_offset(struct aspsx* a, size_t e);
+
+/* insn256.c */
+void op_dispatch_256(struct aspsx* a, struct cursor* k);
 
 /* operand.c */
 void emit_long(struct aspsx* a, uint32_t w);
@@ -562,6 +638,7 @@ void align_long(struct aspsx* a);
 void skip_blanks(struct aspsx* a, struct cursor* k);
 void end_operand(struct aspsx* a, struct cursor* k);
 size_t parse_operand(struct aspsx* a, struct cursor* k, int* reg);
+unsigned parse_reg(struct aspsx* a, struct cursor* k);
 void parse_operands(struct aspsx* a, struct cursor* k);
 void operands_0(struct aspsx* a, struct cursor* k);
 void operands_1(struct aspsx* a, struct cursor* k);
@@ -571,9 +648,11 @@ void operands_1up(struct aspsx* a, struct cursor* k);
 
 /* stmt.c */
 void asm_line(struct aspsx* a);
+void statement(struct aspsx* a, const char* p);
 
 /* source.c */
 void xlat_init(uint8_t t[256]);
+FILE* open_dos(const char* name);
 bool open_source(struct aspsx* a, unsigned file_no);
 bool read_line(struct aspsx* a);
 

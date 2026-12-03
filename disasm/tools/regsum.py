@@ -2,7 +2,8 @@
 
     regsum.py <ver> <source.asm> [--dump]
 
-ver: 105 | 107 | 221 | 234 | 256. For every routine of the names file (a
+ver: 105 | 107 | 208 | 221 | 234 | 256 | 256d | 267 | 272 | 277 | 279 |
+279d | 281 | 286. For every routine of the names file (a
 routine runs from its named label to the next named code label) the code
 is decoded from the original binary by recursive descent, and a backward
 liveness pass over its control flow gives:
@@ -39,9 +40,18 @@ _D = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 VER = {
     '105': (os.environ.get('ASPSX_EXE_105', ''), 'mz', 16, os.path.join(_D, '1x/names.txt')),
     '107': (os.environ.get('ASPSX_EXE_107', ''), 'mz', 16, None),
+    '208': (os.environ.get('ASPSX_EXE_208', ''), 'x32', 32, os.path.join(_D, '2x/names208.txt')),
     '221': (os.environ.get('ASPSX_EXE_221', ''), 'x32', 32, os.path.join(_D, '2x/names221.txt')),
     '234': (os.environ.get('ASPSX_EXE_234', ''), 'x32', 32, os.path.join(_D, '2x/names234.txt')),
     '256': (os.environ.get('ASPSX_EXE_256', ''), 'pe', 32, os.path.join(_D, '2x/names256.txt')),
+    '256d': (os.environ.get('ASPSX_EXE_256D', ''), 'x32', 32, os.path.join(_D, '2x/names256d.txt')),
+    '267': (os.environ.get('ASPSX_EXE_267', ''), 'pe', 32, os.path.join(_D, '2x/names267.txt')),
+    '272': (os.environ.get('ASPSX_EXE_272', ''), 'x32', 32, os.path.join(_D, '2x/names272.txt')),
+    '277': (os.environ.get('ASPSX_EXE_277', ''), 'pe', 32, os.path.join(_D, '2x/names277.txt')),
+    '279': (os.environ.get('ASPSX_EXE_279', ''), 'pe', 32, os.path.join(_D, '2x/names279.txt')),
+    '279d': (os.environ.get('ASPSX_EXE_279D', ''), 'x32', 32, os.path.join(_D, '2x/names279d.txt')),
+    '281': (os.environ.get('ASPSX_EXE_281', ''), 'pe', 32, os.path.join(_D, '2x/names281.txt')),
+    '286': (os.environ.get('ASPSX_EXE_286', ''), 'pe', 32, os.path.join(_D, '2x/names286.txt')),
 }
 R32 = ['eax', 'ebx', 'ecx', 'edx', 'esi', 'edi', 'ebp']
 R16 = ['ax', 'bx', 'cx', 'dx', 'si', 'di', 'bp', 'ds', 'es']
@@ -120,6 +130,11 @@ def image(ver):
 def routines_of(names_path, src):
     """address -> name for named code labels present in the source."""
     present = set(re.findall(r'^([A-Za-z_]\w*):$', src, re.M))
+    # tables / data in the code section (optab, ini_keywords, ...) are not
+    # routines: their label is followed by data, not by an instruction
+    # (raw-encoded instructions carry an "(encoded as" comment)
+    present -= set(m.group(1) for m in re.finditer(
+        r'^([A-Za-z_]\w*):\n\td[bdw]\t(?![^\n]*encoded as)', src, re.M))
     out = {}
     for m in re.finditer(r'^L([0-9A-F]{4,6})\t(\S+)', open(names_path).read(), re.M):
         if m.group(2) in present:

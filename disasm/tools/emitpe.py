@@ -1,6 +1,10 @@
 """Emit MASM source for ASPSX 2.56 (Win32 PE linked by Watcom WLINK).
 
-    emitpe.py ASPSX.EXE out.asm [--raw FILE] [--probe] [--pad VA]
+    emitpe.py ASPSX.EXE out.asm [--raw FILE] [--data FILE] [--probe] [--pad VA]
+
+--data lists byte ranges of BEGTEXT that are data although nothing marks
+them (`lo hi` VAs in hex, hi exclusive, `#` comments): 2.77's keyword
+string and one-entry jump table in the middle of code.
 
 Every section becomes a segment at its virtual address. Unlike the DOS
 versions, the base relocation table lists every absolute address in the
@@ -26,7 +30,10 @@ def load(path):
     for s in pe.sections:
         name = s.Name.rstrip(b'\0').decode()
         va = BASE + s.VirtualAddress
-        data = s.get_data()[:s.SizeOfRawData] if s.SizeOfRawData else b''
+        # WLINK gives .bss a raw size but no file data (PointerToRawData 0):
+        # it is uninitialised, not the file's first bytes
+        data = s.get_data()[:s.SizeOfRawData] \
+            if s.SizeOfRawData and s.PointerToRawData else b''
         secs.append({'name': name, 'va': va, 'data': data,
                      'raw': s.SizeOfRawData, 'ch': s.Characteristics})
     relocs = []
@@ -94,7 +101,7 @@ def discover_pe(img, code_end, seeds, data, pad=frozenset()):
 
 def sec_of(secs, va):
     for s in secs:
-        size = max(len(s['data']), 0x1000)
+        size = max(len(s['data']), s['raw'], 0x1000)
         if s['va'] <= va < s['va'] + size:
             return s
     return None
@@ -105,6 +112,7 @@ def main():
     ap.add_argument('exe')
     ap.add_argument('out')
     ap.add_argument('--raw', default=None)
+    ap.add_argument('--data', default=None)
     ap.add_argument('--probe', action='store_true')
     ap.add_argument('--pad', type=lambda s: int(s, 16), default=None)
     ap.add_argument('--pad-size', type=int, default=16)
@@ -158,6 +166,11 @@ def main():
         if (o + 4 in cset and o + 4 not in pairs) or \
                 (o - 4 in cset and o - 4 not in pairs):
             data.update(range(o, o + 4))
+    if a.data:
+        for l in open(a.data):
+            f = l.split('#')[0].split()
+            if f:
+                data.update(range(int(f[0], 16) - cva, int(f[1], 16) - cva))
     seeds = sorted(set(seeds))
     lin = capstone.Cs(capstone.CS_ARCH_X86, capstone.CS_MODE_32)
     pad = set()
@@ -359,7 +372,7 @@ def main():
             continue
         seg = segnames[s['name']]
         w(f'{seg}\tsegment')
-        if s['raw']:
+        if s['data']:
             emit_bytes(s, 0, len(s['data']))
         else:
             # WLINK records the BSS size as the section's raw size

@@ -119,11 +119,13 @@ static void init(struct aspsx* a) {
     a->opt_macro = true;
     a->opt_reorder = true;
     a->gp_size = 8;
+    a->debug = a->v->debug_always;
     make_registers(a);
     xlat_init(a->xlat);
 }
 
 static int parse_cmdline(struct aspsx* a, int argc, char** argv);
+static void read_ini(struct aspsx* a);
 
 /* asm: open_temp: the object file, with its 6-byte header */
 static void open_object(struct aspsx* a) {
@@ -131,17 +133,23 @@ static void open_object(struct aspsx* a) {
 
     /* --gas: the LNK object goes to a temporary file, translated at the end */
     a->obj = a->gas.on ? tmpfile() : fopen(a->obj_name, "wb");
-    if (!a->obj)
+    if (!a->obj) { /* 2.56 / 2.67 crash after the message */
+        a->err_arg[0].s = a->obj_name;
         asm_fatal(a, M_COULD_NOT_OPEN_FILE);
-    fwrite(hdr, 1, sizeof hdr, a->obj);
-    if (a->group) { /* 2.x -s: GROUP (14h): id, 0, name */
-        const uint8_t rec[] = {
-            0x14, (uint8_t)a->group->id, (uint8_t)(a->group->id >> 8),
-            (uint8_t)a->group->value, a->group->len8};
-        fwrite(rec, 1, sizeof rec, a->obj);
-        fwrite(a->group->name, 1, a->group->len8, a->obj);
     }
+    fwrite(hdr, 1, sizeof hdr, a->obj);
     mem_alloc_bytes(a, (uint16_t)(strlen(a->obj_name) + 1)); /* str_dup */
+}
+
+/* 2.x -s: GROUP (14h): id, 0, name */
+static void group_record(struct aspsx* a) {
+    if (!a->group)
+        return;
+    const uint8_t rec[] = {
+        0x14, (uint8_t)a->group->id, (uint8_t)(a->group->id >> 8),
+        (uint8_t)a->group->value, a->group->len8};
+    fwrite(rec, 1, sizeof rec, a->obj);
+    fwrite(a->group->name, 1, a->group->len8, a->obj);
 }
 
 /* asm: exit_program */
@@ -239,24 +247,38 @@ int main(int argc, char** argv) {
     init(a);
     a->isa = a->isa_default = 1; /* 2.56: MIPS I, R3000 */
     a->cpu = 3000;
+    a->fp_bits = 32; /* 2.56: -mfp32 */
+    if (a->v->ini)
+        read_ini(a);
     if (parse_cmdline(a, argc, argv)) {
         a->exit_code = 3;
         exit_program(a);
     }
     if (!a->quiet) {
+        const char* b = a->v->banner;
         a->banner = true;
-        print_str(a, a->v->banner);
+        /* 2.77: print_char hands putchar_ all of EAX; with a stale AH its
+         * first LF is no '\n' to the C library (no CR) */
+        if (a->v->lf_messages && a->cmd_ah)
+            putchar(*b++);
+        print_str(a, b);
     }
     a->code_seg = mem_alloc(a, 0x200); /* asm: alloc_buffers */
     a->tmp_seg = mem_alloc(a, 0x200);
+    /* 2.x: before the source is known, so its errors have no position */
+    if (a->v->counter_ids)
+        open_object(a);
     if (a->v->counter_ids)
         make_sections(a);
     begin_text(a);
     a->line_no = 1;
+    a->file_names[0] = a->src_name;
     if (!open_source(a, 0))
         exit_program(a);
     a->banner = false;
-    open_object(a);
+    if (!a->v->counter_ids)
+        open_object(a);
+    group_record(a);
 
     /* pass 1 */
     setjmp(a->err_resume);
@@ -295,8 +317,8 @@ int main(int argc, char** argv) {
 
 /* The word after -I / -o (blanks before it skipped) to `d`, with a NUL;
  * returns the end. */
-static char* cmd_word(const char** pp, char* d) {
-    const char* p = *pp;
+static char* cmd_word(char** pp, char* d) {
+    char* p = *pp;
     int c;
 
     do
@@ -322,8 +344,8 @@ static int cmd_error(struct aspsx* a, const char* msg) {
 
 /* asm: L40B50F (2.56): -m options; -1, or the character "Unknown option"
  * shows (for a bad digit, the digit less '0' or '1', as in the original) */
-static int cmd_m_option(struct aspsx* a, const char** pp) {
-    const char* p = *pp;
+static int cmd_m_option(struct aspsx* a, char** pp) {
+    char* p = *pp;
     char c0 = p[0], c1 = p[1];
     p += 2;
     if (c0 == 'c' && c1 == 'p') { /* -mcpu=[rR]N */
@@ -340,6 +362,9 @@ static int cmd_m_option(struct aspsx* a, const char** pp) {
             n = n * 10 + (uint32_t)(*p++ - '0');
         a->cpu = n;
         a->isa = n < 4000 ? 1 : n < 5000 ? 4 : n < 6000 ? 8 : n < 8000 ? 2 : 8;
+        a->cmd_ah = false; /* digits read with movzx */
+        *pp = p;
+        return -1;
     } else if (c0 == 'f' && c1 == 'p') { /* -mfp32, -mfp64 */
         if (p[0] == '3' && p[1] == '2')
             a->fp_bits = 32;
@@ -366,8 +391,129 @@ static int cmd_m_option(struct aspsx* a, const char** pp) {
     } else {
         return (uint8_t)c0;
     }
+    a->cmd_ah = true; /* the last two characters read with lodsw */
     *pp = p;
     return -1;
+}
+
+static void set_nogp(struct aspsx* a, char** p) {
+    sym_find_add(a, (const char**)p)->flags |= SYM_NOGP;
+}
+
+/* 2.79: -xname,...: NOGP names up to a blank, any other character
+ * separating them; -x@file reads them from a file into the source buffer
+ * (where a response file's rest of the command line is). `*c`: the
+ * character after -x, then the one that ends the list. False: the file
+ * cannot be opened. */
+static bool x_names(struct aspsx* a, char** pp, int* c) {
+    char* p = *pp;
+    while (*c != ' ' && *c != 0 && *c != '@') {
+        if (is_sym_start(*c)) {
+            p--;
+            set_nogp(a, &p);
+        }
+        *c = (uint8_t)*p++;
+    }
+    if (*c == '@') {
+        char name[0x4000], *end = p;
+        while (*end != ' ' && *end != 0)
+            end++;
+        snprintf(name, sizeof name, "%.*s", (int)(end - p), p);
+        *c = (uint8_t)*end;
+        p = end + 1;
+        FILE* f = open_dos(name);
+        if (!f)
+            return false;
+        char* buf = (char*)a->dmem;
+        buf[fread(buf, 1, 0x4000, f)] = 0;
+        fclose(f);
+        for (char* q = buf; *q;)
+            if (is_sym_start(*q))
+                set_nogp(a, &q);
+            else
+                q++;
+        p[-1] = (char)*c; /* the original's terminator, put back */
+    }
+    *pp = p;
+    return true;
+}
+
+static int to_upper(int c) { return c >= 'a' && c <= 'z' ? c - 0x20 : c; }
+
+/* asm: match_keyword: the text at `*p` (upper-cased) starts with `kw` */
+static bool match_keyword(char** p, const char* kw) {
+    char* q = *p;
+    for (; *kw; kw++)
+        if (to_upper((uint8_t)*q++) != *kw)
+            return false;
+    *p = q;
+    return true;
+}
+
+/* asm: read_ini, ini_nogp, get_env (2.77): the [ASPSX] section of
+ * %SN_PATH%\SN.INI, else %PSYQ_PATH%\PSYQ.INI, read into the source buffer (the
+ * path is built in the expression buffer); NOGP=name ... flags names, up to the
+ * next '['. A missing file is ignored. */
+static void read_ini(struct aspsx* a) {
+    const char *dir = getenv("SN_PATH"), *file = "SN.INI";
+    bool slash = true; /* SN_PATH may end in '/' */
+    if (!dir) {
+        dir = getenv("PSYQ_PATH");
+        file = "PSYQ.INI";
+        slash = false;
+        if (!dir)
+            return;
+    }
+    char* path = (char*)a->vs;
+    size_t n = strlen(dir), room = DM_SIZE - DM_VS - 10;
+    memcpy(path, dir, n < room ? n : room);
+    n = n < room ? n : room;
+    char last = path[(ptrdiff_t)n - 1]; /* empty: the byte before */
+    if (last != '\\' && !(slash && last == '/'))
+        path[n++] = '\\';
+    strcpy(path + n, file);
+    FILE* f = open_dos(path);
+    if (!f)
+        return;
+    char *p = (char*)a->dmem, *end = p + DM_SIZE - 0x10, c;
+    p[fread(p, 1, 0x4000, f)] = 0x1A;
+    fclose(f);
+    /* (after a last line "NOGP=x" without a line end the original reads on
+     * through memory; here the scan stops at the end of the buffer) */
+    for (;;) { /* lines up to "[ASPSX]" */
+        c = *p++;
+        if (c == '[') {
+            const char* k = "ASPSX";
+            c = (char)to_upper((uint8_t)*p++);
+            while (*k && c == *k) {
+                k++;
+                c = (char)to_upper((uint8_t)*p++);
+            }
+            if (c == ']' && !*k)
+                break;
+        }
+        for (; c != '\r' && c != '\n'; c = *p++)
+            if (c == 0x1A)
+                return;
+        if (c == '\r' && *p == '\n')
+            p++;
+    }
+    for (;;) { /* the rest of the line, then the next one's keyword */
+        c = *p++;
+        if (c == 0x1A || c == '[' || p >= end)
+            return;
+        if (c != '\r' && c != '\n')
+            continue;
+        if (c == '\r' && *p == '\n')
+            p++;
+        if (!match_keyword(&p, "NOGP="))
+            continue;
+        while ((c = *p) != '\r' && c != '\n' && c != 0)
+            if (c == ' ')
+                p++;
+            else
+                set_nogp(a, &p);
+    }
 }
 
 /* asm: parse_cmdline / cmd_next / cmd_file (1.05 6592). The arguments are
@@ -375,9 +521,7 @@ static int cmd_m_option(struct aspsx* a, const char** pp) {
  * go past it, as in the original). */
 
 static int parse_cmdline(struct aspsx* a, int argc, char** argv) {
-    static char line[0x4000 + 0x100];
-    char *buf = line, *inc_end = a->inc_paths;
-    const char* p;
+    char *line = a->cmd_tail, *buf = line, *inc_end = a->inc_paths, *p;
     size_t n = 0;
     int c;
 
@@ -421,6 +565,8 @@ static int parse_cmdline(struct aspsx* a, int argc, char** argv) {
             }
         }
         p = buf;
+    } else if (a->v->counter_ids) { /* 2.x: parsed in the line buffer */
+        strcpy(a->line_buf, p);
     }
     do
         c = (uint8_t)*p++;
@@ -485,6 +631,11 @@ static int parse_cmdline(struct aspsx* a, int argc, char** argv) {
             if (c == 'l' || c == 's')
                 c = (uint8_t)*p++;
             continue;
+        case 'c': /* 2.86 */
+            if (!a->v->opt_c)
+                goto unknown;
+            a->opt_compact = true;
+            break;
         case 'D':
         case 'f':
         case 'K':
@@ -493,7 +644,14 @@ static int parse_cmdline(struct aspsx* a, int argc, char** argv) {
         case 'v':
             break; /* accepted, ignored */
         case 'g':  /* -g, -g0; takes the next character */
+            if (a->v->debug_always && !a->v->opt_g_noop)
+                goto unknown;
             c = (uint8_t)*p++;
+            if (a->v->opt_g_noop) { /* 2.86: -g, -g0, -g1 */
+                if (c != '0' && c != '1')
+                    p--;
+                break;
+            }
             if (c == '0') {
                 a->debug = false;
             } else {
@@ -512,6 +670,7 @@ static int parse_cmdline(struct aspsx* a, int argc, char** argv) {
             while ((uint8_t)((c = (uint8_t)*p++) - '0') <= 9)
                 v = (uint16_t)(v * 10 + (c - '0'));
             a->gp_size = v;
+            a->cmd_ah = false;
             p--;
             break;
         }
@@ -523,6 +682,12 @@ static int parse_cmdline(struct aspsx* a, int argc, char** argv) {
             continue;
         case 'o':
             cmd_word(&p, a->obj_name);
+            c = (uint8_t)p[-1];
+            continue;
+        case 'P': /* 2.67: not in the usage text */
+            if (!a->v->opt_P)
+                goto unknown;
+            cmd_word(&p, a->file_prefix);
             c = (uint8_t)p[-1];
             continue;
         case 'q':
@@ -537,6 +702,17 @@ static int parse_cmdline(struct aspsx* a, int argc, char** argv) {
         case 'W':
             a->warn = false;
             break;
+        case 'x': /* 2.77; not in the usage text */
+            if (!a->v->opt_x)
+                goto unknown;
+            a->opt_x = true;
+            if (!a->v->opt_x_names)
+                break;
+            a->cmd_ah = false;
+            c = (uint8_t)*p++;
+            if (!x_names(a, &p, &c))
+                return cmd_error(a, M_COULD_NOT_OPEN_X_FILE);
+            continue;
         case 'u': /* 1.07: sets a flag nothing reads */
             if (!a->v->opt_u)
                 goto unknown;
@@ -553,7 +729,8 @@ static int parse_cmdline(struct aspsx* a, int argc, char** argv) {
     *inc_end = 0;
     if (a->src_name[0] == 0)
         return cmd_error(a, M_NO_SOURCE_FILE_SPECIFIED);
-    a->file_names[0] = a->src_name;
+    if (!a->v->counter_ids) /* 2.x: known once the source is opened */
+        a->file_names[0] = a->src_name;
     a->nfiles = 1;
     return 0;
 }

@@ -11,6 +11,7 @@
  *   section    number16 4         (3 bytes)
  *   register   number16 FFh       (3 bytes)
  *   operator   code               (1 byte: 2Ch + ... 3Eh, 4Ah)
+ *   %hi / %lo  1Ah / 1Ch          (1 byte after its operand; 2.67)
  *
  * A label of a known section is "offset, section, +". The last byte of the
  * stream is the type of the top entry.
@@ -31,6 +32,8 @@ enum {
     OP_SHR = 0x3C,
     OP_MOD = 0x3E,
     OP_SCALE = 0x4A,
+    OP_HI = 0x1A, /* 2.67: %hi / %lo markers */
+    OP_LO = 0x1C,
     T_CONST = 0,
     T_SYMBOL = 2,
     T_SECTION = 4,
@@ -72,6 +75,17 @@ static void push_location(struct aspsx* a, uint32_t offset, unsigned sect) {
     a->vs[a->di++] = OP_ADD;
 }
 
+/* asm: sdiv32 (2.x): idiv. 80000000h / -1 faults the original (no result
+ * to match). */
+static uint32_t idiv32(uint32_t n, uint32_t d, uint32_t* rem) {
+    if (n == 0x80000000u && d == 0xFFFFFFFFu) {
+        *rem = 0;
+        return n;
+    }
+    *rem = (uint32_t)((int32_t)n % (int32_t)d);
+    return (uint32_t)((int32_t)n / (int32_t)d);
+}
+
 /* asm: arith_op for constants: left in arg, right in acc */
 uint32_t arith(struct aspsx* a, uint8_t op, uint32_t left, uint32_t right) {
     uint32_t r;
@@ -88,13 +102,13 @@ uint32_t arith(struct aspsx* a, uint8_t op, uint32_t left, uint32_t right) {
             report_error(a, M_DIVISION_BY_ZERO);
             return 0;
         }
-        return sdiv32(left, right, &r);
+        return (a->v->idiv ? idiv32 : sdiv32)(left, right, &r);
     case OP_MOD:
         if (right == 0) {
             report_error(a, M_REMAINDER_BY_ZERO);
             return 0;
         }
-        sdiv32(left, right, &r);
+        (a->v->idiv ? idiv32 : sdiv32)(left, right, &r);
         return r;
     case OP_AND:
         return left & right;
@@ -192,10 +206,60 @@ static void push_symbol(struct aspsx* a, struct symbol* s) {
 
 static void eval_sum(struct aspsx* a, struct cursor* k);
 
-/* asm: eval_atom (1.05 4935) */
-static void eval_atom(struct aspsx* a, struct cursor* k) {
+/* The carry vs_binop leaves after ~ / - (left: a constant): the borrow of
+ * a folded 0 - x; unfolded, 1.x always (vs_check_reg's cmp), 2.x from the
+ * last label-arithmetic test that failed. */
+static bool unary_carry(struct aspsx* a, uint8_t op) {
+    const uint8_t* v = a->vs;
+    size_t di = a->di;
+
+    if (v[di - 1] == T_CONST)
+        return op == OP_SUB && rd32(v + di - 5) != 0;
+    if (!a->v->counter_ids)
+        return true;
+    if (op != OP_SUB || v[di - 1] != OP_ADD)
+        return false;
+    if (v[di - 2] != T_SECTION)
+        return v[di - 2] < T_SECTION;
+    return v[di - 5] == T_CONST && v[di - 0xA] < OP_ADD;
+}
+
+/* asm: eval_paren */
+static void eval_paren(struct aspsx* a, struct cursor* k) {
+    next(k);
+    eval_sum(a, k);
+    if (k->c != ')')
+        asm_error(a, M_MISSING_CLOSING_BRACKET_);
+    next(k);
+}
+
+/* asm: eval_hilo: %hi(expr) / %lo(expr): the expression, then the marker
+ * OP_HI / OP_LO on top */
+static bool eval_hilo(struct aspsx* a, struct cursor* k) {
+    uint8_t op;
+    if (k->p[0] == 'h' && k->p[1] == 'i')
+        op = OP_HI;
+    else if (k->p[0] == 'l' && k->p[1] == 'o')
+        op = OP_LO;
+    else
+        asm_error(a, M_SYNTAX_ERROR_IN_EXPRESSI);
+    k->p += 2;
+    do
+        next(k);
+    while (k->c == ' ');
+    if (k->c != '(')
+        asm_error(a, M_SYNTAX_ERROR_IN_EXPRESSI);
+    eval_paren(a, k);
+    a->vs[a->di++] = op;
+    return false;
+}
+
+/* asm: eval_atom (1.05 4935). Returns the carry flag (see eval_factor). */
+static bool eval_atom(struct aspsx* a, struct cursor* k) {
     if (a->vs[(ptrdiff_t)a->di - 1] == T_REG && a->di != a->vs_ptr)
         asm_error(a, M_ILLEGAL_USE_OF_REGISTER);
+    bool cf;
+
     for (;;) {
         int c = k->c;
 
@@ -204,14 +268,14 @@ static void eval_atom(struct aspsx* a, struct cursor* k) {
                 k->p++;
                 push_location(a, a->sect_mark, a->cur_sect);
                 k->c = (uint8_t)k->p[-1];
-                return;
+                return false;
             }
             const char* q = k->p - 1;
             struct symbol* s = sym_find_add(a, &q);
             k->p = q;
             next(k);
             push_symbol(a, s);
-            return;
+            return false;
         }
         if (is_digit(c)) {
             if (!a->v->local_99 &&
@@ -224,7 +288,7 @@ static void eval_atom(struct aspsx* a, struct cursor* k) {
                 struct symbol* s = sym_find_add(a, &q);
                 next(k);
                 push_symbol(a, s);
-                return;
+                return false;
             }
             uint32_t v = 0;
             if (c != '0') {
@@ -262,31 +326,33 @@ static void eval_atom(struct aspsx* a, struct cursor* k) {
                 struct symbol* s = sym_find_add(a, &q);
                 next(k);
                 push_symbol(a, s);
-                return;
+                return false;
             }
             push_const(a, v);
-            return;
+            return false;
         }
         switch (c) {
         case '~':
             push_const(a, 0xFFFFFFFF);
             next(k);
             eval_atom(a, k);
+            cf = unary_carry(a, OP_XOR);
             vs_binop(a, OP_XOR);
-            return;
+            return cf;
         case '-':
             push_const(a, 0);
             next(k);
             eval_atom(a, k);
+            cf = unary_carry(a, OP_SUB);
             vs_binop(a, OP_SUB);
-            return;
+            return cf;
         case '(':
-            next(k);
-            eval_sum(a, k);
-            if (k->c != ')')
-                asm_error(a, M_MISSING_CLOSING_BRACKET_);
-            next(k);
-            return;
+            eval_paren(a, k);
+            return false;
+        case '%': /* asm: eval_hilo */
+            if (!a->v->hilo)
+                asm_error(a, M_SYNTAX_ERROR_IN_EXPRESSI);
+            return eval_hilo(a, k);
         case '\'': { /* 'c, with escapes; no closing quote */
             next(k);
             if (k->c == 0)
@@ -294,11 +360,11 @@ static void eval_atom(struct aspsx* a, struct cursor* k) {
             int v = k->c;
             if (v == '\\') {
                 next(k);
-                v = escape_char(k->c, &k->p);
+                v = escape_char(k->c, &k->p, a->v->octal3);
             }
             push_const(a, (uint8_t)v);
             next(k);
-            return;
+            return false;
         }
         case ' ':
             next(k);
@@ -309,9 +375,11 @@ static void eval_atom(struct aspsx* a, struct cursor* k) {
     }
 }
 
-/* asm: eval_factor */
+/* asm: eval_factor: blanks after the atom are skipped only with the carry
+ * clear */
 static void eval_factor(struct aspsx* a, struct cursor* k) {
-    eval_atom(a, k);
+    if (eval_atom(a, k))
+        return;
     while (k->c == ' ')
         next(k);
 }

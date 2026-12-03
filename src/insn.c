@@ -25,16 +25,10 @@ static _Noreturn void err_bad_value(struct aspsx* a) {
     asm_error(a, M_ILLEGAL_VALUE_L);
 }
 
-/* asm: warn_macro_disabled, warn_multi_word. nomacro: an error (2.56: a
- * warning); 2.56 also warns for an expansion in a delay slot. */
+/* nomacro: an expansion is an error (2.56: insn256.c) */
 static void macro_check(struct aspsx* a) {
-    if (!a->opt_macro) {
-        if (!a->v->macro_warns)
-            asm_error(a, M_MACRO_EXPANSION_IS_DISAB);
-        warn(a, M_MACRO_EXPANSION_IS_DISAB, 0);
-    }
-    if (a->v->macro_warns && a->movable)
-        warn(a, M_MULTI_WORD_INSTRUCTION, 0);
+    if (!a->opt_macro)
+        asm_error(a, M_MACRO_EXPANSION_IS_DISAB);
 }
 
 static void need_macro(struct aspsx* a) {
@@ -42,24 +36,6 @@ static void need_macro(struct aspsx* a) {
         asm_error(a, M_ASSEMBLER_DOES_NOT_HAVE);
     macro_check(a);
 }
-
-/* a branch or jump word (2.56, asm check_not_in_delay: not in a delay
- * slot) */
-static void emit_branch(struct aspsx* a, uint32_t w) {
-    if (a->v->delay_errors && a->movable)
-        asm_error(a, M_INSTRUCTION_IS_NOT_ALLOW);
-    emit_long(a, w);
-}
-
-/* the value-stack entry ending at `end` */
-static uint8_t vtype(struct aspsx* a, size_t end) {
-    return a->vs[(ptrdiff_t)end - 1];
-}
-static uint32_t vconst(struct aspsx* a, size_t end) {
-    const uint8_t* b = a->vs + end - 5;
-    return (uint32_t)(b[0] | b[1] << 8 | b[2] << 16 | (uint32_t)b[3] << 24);
-}
-static bool fits16s(uint32_t v) { return (uint32_t)(int32_t)(int16_t)v == v; }
 
 static bool align_if_needed(struct aspsx* a) {
     if (!(a->sect_pc & 3))
@@ -85,6 +61,8 @@ void tmp_put_expr(struct aspsx* a, uint8_t type, size_t end) {
         a->tmp[a->tmp_ptr++] = t;
         if (t > 0x1E) {
             todo += 2; /* an operator: two operands follow */
+        } else if (a->v->hilo && (t == 0x1A || t == 0x1C)) {
+            todo++; /* %hi / %lo: its operand follows */
         } else if (t == 0) {
             si -= 4;
             for (int i = 0; i < 4; i++)
@@ -300,8 +278,6 @@ static void op_la(struct aspsx* a, struct cursor* k) {
         emit_li(a);
         return;
     }
-    if (a->v->macro_warns) /* 2.56 */
-        macro_check(a);
     unsigned r = (unsigned)a->op_reg[0];
     tmp_put_expr(a, 0x52, e);
     emit_long(a, (uint32_t)(0x3C00 | r) << 16);
@@ -318,34 +294,50 @@ static void mem_op(struct aspsx* a, struct cursor* k) {
     mem_body(a);
 }
 
-/* 2.x (asm L04135): an access to a symbol in .sdata / .sbss (a .comm
- * no larger than -G, or a label / .lcomm placed there) goes through $gp:
- * op rt, (address - .sdata)($gp), with a 1Eh patch. -G0 turns it off. */
-static bool gp_access(struct aspsx* a, size_t e, unsigned rt, uint16_t op) {
+/* the section of the symbol entry ending at `e`, if it may be $gp-based */
+static const struct symbol* sym_section(struct aspsx* a, size_t e) {
+    const struct symbol* s =
+        sym_by_seg(a, (uint16_t)(a->vs[e - 3] | a->vs[e - 2] << 8));
+    if (!(s->flags & (SYM_LABEL | SYM_COMM | SYM_XREF)))
+        return NULL;
+    return s->flags & SYM_LABEL ? a->sect_sym[s->value >> 24] : s->data_sect;
+}
+
+/* 2.x (asm L04135; 2.56 cop_load_store): an access to a symbol in .sdata
+ * / .sbss (a .comm no larger than -G, or a label / .lcomm placed there;
+ * 2.77 also symbol + constant) goes through $gp. -G0 turns it off. */
+bool gp_relative(struct aspsx* a, size_t e) {
     if (!a->v->gp_rel || a->gp_size == 0)
         return false;
     const uint8_t* v = a->vs;
     const struct symbol* sect = NULL;
-    if (vtype(a, e) == 2) { /* a symbol */
-        const struct symbol* s =
-            sym_by_seg(a, (uint16_t)(v[e - 3] | v[e - 2] << 8));
-        if (!(s->flags & (SYM_LABEL | SYM_COMM | SYM_XREF)))
-            return false;
-        sect =
-            s->flags & SYM_LABEL ? a->sect_sym[s->value >> 24] : s->data_sect;
+    if (vtype(a, e) == 2) {
+        sect = sym_section(a, e);
     } else if (v[e - 1] == 0x2C && v[e - 2] == 4 &&
                v[e - 5] == 0) { /* offset + section */
         sect = a->sect_sym[v[e - 4] | v[e - 3] << 8];
+    } else if (a->v->gp_sym_plus && v[e - 1] == 0x2C && v[e - 2] == 0 &&
+               v[e - 7] == 2) { /* symbol + constant */
+        sect = sym_section(a, e - 6);
     } else {
         return false;
     }
-    if (sect != a->sect_sdata && sect != a->sect_sbss)
-        return false;
-    uint8_t* t = a->vs + e; /* - $gp base (token 0Ch: a section base) */
+    return sect && (sect == a->sect_sdata || sect == a->sect_sbss);
+}
+
+/* `e` less the $gp base, raw (token 0Ch: a section start) */
+void gp_offset(struct aspsx* a, size_t e) {
+    uint8_t* t = a->vs + e;
     t[0] = (uint8_t)a->gp_base->value; /* 2.34 -s: the unprefixed .sdata */
     t[1] = (uint8_t)(a->gp_base->value >> 8);
     t[2] = 0x0C;
     t[3] = 0x2E;
+}
+
+static bool gp_access(struct aspsx* a, size_t e, unsigned rt, uint16_t op) {
+    if (!gp_relative(a, e))
+        return false;
+    gp_offset(a, e);
     if (op & 0x2000) /* 2.34: a store reads rt */
         load_hazard(a, (int)rt);
     load_hazard(a, 28);
@@ -436,7 +428,7 @@ static uint16_t two(const struct cursor* k) {
 
 /* branches */
 
-static void push_const_at(struct aspsx* a, uint32_t v) {
+void vs_push(struct aspsx* a, uint32_t v) {
     uint8_t* b = a->vs + a->di;
     b[0] = (uint8_t)v;
     b[1] = (uint8_t)(v >> 8);
@@ -446,6 +438,17 @@ static void push_const_at(struct aspsx* a, uint32_t v) {
     a->di += 5;
 }
 
+/* asm: push_branch_base: the value-stack top less (pc + 4) */
+void push_branch_base(struct aspsx* a) {
+    vs_push(a, a->sect_pc + 4);
+    a->vs[a->di] = (uint8_t)a->cur_sect;
+    a->vs[a->di + 1] = (uint8_t)(a->cur_sect >> 8);
+    a->vs[a->di + 2] = 4;
+    a->vs[a->di + 3] = 0x2C;
+    a->di += 4;
+    vs_binop(a, 0x2E);
+}
+
 /* asm: branch_target: displacement (target - (pc + 4)) / 4 of op_expr3,
  * rs = op_reg1, rt = op_reg2, op-code in mem_op; a nop follows in reorder
  * mode */
@@ -453,23 +456,16 @@ static void branch_target(struct aspsx* a) {
     load_hazard(a, a->op_reg[0]);
     load_hazard(a, a->op_reg[1]);
     a->di = a->op_expr[2];
-    /* asm: push_branch_base */
-    push_const_at(a, a->sect_pc + 4);
-    a->vs[a->di] = (uint8_t)a->cur_sect;
-    a->vs[a->di + 1] = (uint8_t)(a->cur_sect >> 8);
-    a->vs[a->di + 2] = 4;
-    a->vs[a->di + 3] = 0x2C;
-    a->di += 4;
-    vs_binop(a, 0x2E);
-    push_const_at(a, 4);
+    push_branch_base(a);
+    vs_push(a, 4);
     vs_binop(a, 0x32);
     size_t e = a->op_expr[2] = a->di;
     a->mem_op |= (uint16_t)(a->op_reg[0] << 5 | a->op_reg[1]);
     if (a->v->hazards && a->code_ptr >= 0x7C00) /* asm: branch_far_mark */
         spill_buffers_at(a, 0x7C00);
     uint16_t imm = 0;
-    if (vtype(a, e) != 0 || a->v->branch_record) { /* 2.56: checked in pass 2 */
-        tmp_put_expr(a, a->v->counter_ids ? 0x1E : 0x1A, e); /* 2.x: signed */
+    if (vtype(a, e) != 0) {
+        tmp_put_expr(a, a->v->branch_sword ? 0x1E : 0x1A, e);
     } else {
         uint32_t v = vconst(a, e);
         if (!fits16s(v))
@@ -477,7 +473,7 @@ static void branch_target(struct aspsx* a) {
         imm = (uint16_t)v;
         a->last_rec = NO_REC;
     }
-    emit_branch(a, (uint32_t)a->mem_op << 16 | imm);
+    emit_long(a, (uint32_t)a->mem_op << 16 | imm);
     a->move_two = true;
     fill_delay(a);
 }
@@ -547,7 +543,7 @@ static void branch_cmp(struct aspsx* a, struct cursor* k) {
         a->di = a->op_expr[1];
         if (a->branch_swap) { /* rs > imm as !(rs < imm + 1) */
             a->mem_op ^= 0x400;
-            push_const_at(a, 1);
+            vs_push(a, 1);
             vs_binop(a, 0x2C);
         }
         a->op_reg[1] = a->op_reg[0];
@@ -576,11 +572,11 @@ static void op_trap(struct aspsx* a, struct cursor* k, uint16_t funct) {
     if (a->op_reg[0] != -1)
         err_addressing(a);
     a->di = a->op_expr[0];
-    push_const_at(a, 0x000FFFFF);
+    vs_push(a, 0x000FFFFF);
     vs_binop(a, 0x34);
-    push_const_at(a, 6);
+    vs_push(a, 6);
     vs_binop(a, 0x3A);
-    push_const_at(a, funct);
+    vs_push(a, funct);
     vs_binop(a, 0x36);
     uint32_t w = 0;
     if (vtype(a, a->di) != 0)
@@ -665,7 +661,7 @@ static void op_b(struct aspsx* a, struct cursor* k) {
 /* asm: L02F4E: jr rs */
 static void emit_jr(struct aspsx* a) {
     load_hazard(a, a->op_reg[0]);
-    emit_branch(a, (uint32_t)(a->op_reg[0] << 5) << 16 | 8);
+    emit_long(a, (uint32_t)(a->op_reg[0] << 5) << 16 | 8);
     a->move_two = false;
     fill_delay(a);
 }
@@ -676,11 +672,11 @@ static void jump_target(struct aspsx* a) {
     uint32_t w = (uint32_t)a->mem_op << 16;
 
     if (vtype(a, e) != 0 ||
-        a->v->counter_ids) /* 2.x: a record even for a constant */
+        a->v->jump_record) /* 2.21: a record even for a constant */
         tmp_put_expr(a, 0x4A, e);
     else
         w |= (vconst(a, e) & 0x0FFFFFFF) >> 2;
-    emit_branch(a, w);
+    emit_long(a, w);
     a->move_two = false;
     fill_delay(a);
 }
@@ -691,13 +687,13 @@ static void op_jalr_body(struct aspsx* a) {
         err_addressing(a);
     if (a->op_count == 1) {
         load_hazard(a, a->op_reg[0]);
-        emit_branch(a, (uint32_t)(a->op_reg[0] << 5) << 16 | 0xF809);
+        emit_long(a, (uint32_t)(a->op_reg[0] << 5) << 16 | 0xF809);
     } else {
         if (a->op_expr[1])
             err_addressing(a);
         load_hazard(a, a->op_reg[1]);
-        emit_branch(a, (uint32_t)(a->op_reg[1] << 5) << 16 |
-                           (uint16_t)(a->op_reg[0] << 11 | 9));
+        emit_long(a, (uint32_t)(a->op_reg[1] << 5) << 16 |
+                         (uint16_t)(a->op_reg[0] << 11 | 9));
     }
     a->move_two = false;
     fill_delay(a);
@@ -817,7 +813,8 @@ static void div_macro(struct aspsx* a) {
         raw32(a, 0x3C018000);                             /* lui $at,8000h */
         raw32(a, (uint32_t)(rs << 5 | 0x1401) << 16 | 2); /* bne rs,$at,+2 */
         raw32(a, 0);
-        raw32(a, 0x0006000D); /* break 6 */
+        /* break 6; 2.08: 1770h (6000 decimal, sic) */
+        raw32(a, a->v->div_break_bug ? 0x1770 : 0x0006000D);
         a->sect_pc += 0x18;
     }
 result:
@@ -867,15 +864,6 @@ static void cop_unit(struct aspsx* a, struct cursor* k, int lo) {
     a->mem_op |= (uint16_t)(n << 10);
 }
 
-/* 2.56: lwcN / swcN take a coprocessor register first (asm: opnds_fm) */
-static void cop_mem_kinds(struct aspsx* a) {
-    if (a->v->cop_kinds) {
-        a->cop_kind[0] = 1;
-        a->cop_kind[1] = 0;
-        a->cop_kind_set = true;
-    }
-}
-
 static void cop_move_body(struct aspsx* a, int lo);
 
 /* asm: L03346 / L02C41: mfcN / mtcN / cfcN / ctcN rt, rd */
@@ -884,11 +872,6 @@ static void op_cop_move(
     a->mem_op = op;
     cop_unit(a, k, lo);
     a->nocheck2 = a->v->cop_operands;
-    if (a->v->cop_kinds) { /* asm: opnds_rf */
-        a->cop_kind[0] = 0;
-        a->cop_kind[1] = 1;
-        a->cop_kind_set = true;
-    }
     operands_1(a, k);
     align_if_needed(a);
     cop_move_body(a, lo);
@@ -902,24 +885,9 @@ static void cop_move_body(struct aspsx* a, int lo) {
         load_hazard(a, a->op_reg[0]);
     emit_long(a, (uint32_t)(a->op_reg[0] | a->mem_op) << 16 |
                      (uint16_t)(a->op_reg[1] << 11));
-    if (a->v->cop2_window && a->cop_unit == 2 && (a->mem_op & 0x80))
-        a->cop2_wait = 2; /* 2.56: mtc2 / ctc2 */
     /* mfcN: the target counts as loaded (reorder mode) */
     if (lo == 0 && a->opt_reorder && !(a->mem_op & 0x80))
         a->load_reg = (uint8_t)a->op_reg[0];
-}
-
-/* 2.56 (asm wait_cop): a cop2 instruction waits out the window an mtc2,
- * ctc2 or lwc2 opened, with nops (and a warning in a delay slot) */
-static void cop_emit(struct aspsx* a, uint32_t w) {
-    if (a->v->cop2_window && a->cop_unit == 2) {
-        while (a->cop2_wait) {
-            if (a->movable)
-                warn(a, M_MULTI_WORD_INSTRUCTION, 0);
-            emit_nop(a);
-        }
-    }
-    emit_long(a, w);
 }
 
 /* asm: op_cop: copN function */
@@ -938,19 +906,15 @@ static void op_cop(struct aspsx* a, struct cursor* k) {
     if (a->expr_known) {
         if (a->expr_value & 0xFE000000)
             err_bad_value(a);
-        cop_emit(a, a->expr_value | (uint32_t)a->mem_op << 16);
+        emit_long(a, a->expr_value | (uint32_t)a->mem_op << 16);
         return;
     }
     a->di = a->vs_ptr;
-    push_const_at(a, 0x01FFFFFF);
+    vs_push(a, 0x01FFFFFF);
     vs_binop(a, 0x34);
-    push_const_at(a, (uint32_t)a->mem_op << 16);
+    vs_push(a, (uint32_t)a->mem_op << 16);
     vs_binop(a, 0x2C);
     tmp_put_expr(a, 0x10, a->di);
-    if (a->v->cop2_window && a->cop_unit == 2) {
-        cop_emit(a, 0); /* 2.56: after the record (it then points at a nop) */
-        return;
-    }
     a->code_ptr += 4; /* the word is left as it was */
     a->sect_pc += 4;
 }
@@ -1096,29 +1060,15 @@ static void op_r(struct aspsx* a, struct cursor* k) {
 /* the value-stack expression ending at `e`, plus or minus `n` */
 static size_t vs_offset(struct aspsx* a, size_t e, uint32_t n, uint8_t op) {
     a->di = e;
-    push_const_at(a, n);
+    vs_push(a, n);
     vs_binop(a, op);
     return a->di;
-}
-
-/* rd, rs (2.56, asm opnds_f12: or just rd, which is used twice) */
-static void unary_operands(struct aspsx* a, struct cursor* k) {
-    if (!a->v->unary_one_operand) {
-        operands_1(a, k);
-        return;
-    }
-    operands_01(a, k);
-    if (a->op_count == 1) {
-        a->op_reg[1] = a->op_reg[0];
-        a->op_expr[1] = a->op_expr[0];
-        a->op_count = 2;
-    }
 }
 
 /* asm: op_abs (2.21 3141): bgez rs,+2; move rd,rs (in its slot);
  * sub rd,$0,rs */
 static void op_abs(struct aspsx* a, struct cursor* k) {
-    unary_operands(a, k);
+    operands_1(a, k);
     align_if_needed(a);
     if (a->op_expr[0] || a->op_expr[1])
         err_addressing(a);
@@ -1137,7 +1087,7 @@ static void op_neg(struct aspsx* a, struct cursor* k) {
         a->alu_funct = 0x23;
         k->p++;
     }
-    unary_operands(a, k);
+    operands_1(a, k);
     align_if_needed(a);
     if (a->op_expr[0] || a->op_expr[1])
         err_addressing(a);
@@ -1148,7 +1098,7 @@ static void op_neg(struct aspsx* a, struct cursor* k) {
 
 /* asm: op_not: nor rd,rs,$0 */
 static void op_not(struct aspsx* a, struct cursor* k) {
-    unary_operands(a, k);
+    operands_1(a, k);
     align_if_needed(a);
     if (a->op_expr[0] || a->op_expr[1])
         err_addressing(a);
@@ -1199,7 +1149,7 @@ static void op_rotate(struct aspsx* a, struct cursor* k, uint16_t dir) {
         emit_long(a, rs << 16 | ((sa | 0x0800) ^ dir)); /* sll $at,rs,sa */
         a->di = a->op_expr[2];                          /* 32 - sa */
         vs_binop(a, 0x2E);
-        push_const_at(a, 0x20);
+        vs_push(a, 0x20);
         vs_binop(a, 0x2C);
         a->op_expr[2] = a->di;
         sa = shift_amount(a, a->op_expr[2]);
@@ -1552,8 +1502,7 @@ static void op_s(struct aspsx* a, struct cursor* k) {
                : w == W("ge") ? SET_GE
                : w == W("eq") ? SET_EQ
                               : SET_NE);
-    } else if (
-        a->v->ops_2x && !a->v->macro_warns && w == W("co")) { /* not 2.56 */
+    } else if (a->v->ops_2x && w == W("co")) {
         op_cop_ls(a, k, true);
     } else if (w == W("lt")) { /* slt, sltu, slti, sltiu */
         set_alu(a, 0x2A, 0x2800, false, false, IMM_ANY);
@@ -1597,9 +1546,8 @@ static void op_s(struct aspsx* a, struct cursor* k) {
         alu3(a, k);
     } else if (w == W("wc")) {
         a->mem_op = 0xE000;
-        cop_unit(a, k, a->v->fp_regs ? 0 : 1); /* 2.56: lwc0 / swc0 too */
+        cop_unit(a, k, 1);
         a->nocheck = a->v->cop_operands;
-        cop_mem_kinds(a);
         mem_op(a, k);
     } else if (w == W("wl")) {
         mem(a, k, 0xA800);
@@ -1650,11 +1598,8 @@ static void op_li_float(struct aspsx* a, struct cursor* k) {
     }
     a->vs_ptr = 0;
     a->op_expr[0] = parse_operand(a, k, &a->op_reg[0]);
-    if (k->c != ',') {
-        if (a->v->fp_regs) /* 2.56 (asm op_li_s) */
-            asm_error(a, M_EXPECTED_COMMA_AFTER_OPE);
+    if (k->c != ',')
         err_addressing(a);
-    }
     next(k);
     a->op_count = 2;
     uint64_t bits;
@@ -1699,12 +1644,9 @@ static void op_l(struct aspsx* a, struct cursor* k) {
         op_lui(a, k);
     else if (w == W("wc")) {
         a->mem_op = 0xC000;
-        cop_unit(a, k, a->v->fp_regs ? 0 : 1); /* 2.56: lwc0 / swc0 too */
+        cop_unit(a, k, 1);
         a->nocheck = a->v->cop_operands;
-        cop_mem_kinds(a);
         mem_op(a, k);
-        if (a->v->cop2_window && a->cop_unit == 2)
-            a->cop2_wait = 2; /* 2.56: a load into cop2 */
     } else if (w == W("wl")) {
         a->nocheck = a->v->cop_operands;
         mem(a, k, 0x8800);
@@ -1713,7 +1655,7 @@ static void op_l(struct aspsx* a, struct cursor* k) {
         mem(a, k, 0x9800);
     } else if (w == W("i.") && a->v->li_float)
         op_li_float(a, k);
-    else if (w == W("co") && a->v->ops_2x && !a->v->macro_warns) /* not 2.56 */
+    else if (w == W("co") && a->v->ops_2x)
         op_cop_ls(a, k, false);
     else if ((w & 0xFF) == 'a') {
         k->p--;
@@ -1748,37 +1690,11 @@ static void op_u(struct aspsx* a, struct cursor* k) {
 }
 
 /* asm: asm_line's optab dispatch: `k->c` is the first letter */
-/* asm: op_t_, op_tlb (2.56): the MIPS I TLB op-codes; anything after a
- * blank is ignored (the MIPS II traps and trunc are not implemented) */
-static void op_t(struct aspsx* a, struct cursor* k) {
-    if (!a->v->tlb_ops || !(a->isa & 0x0D) || two(k) != W("lb"))
-        op_unknown(a);
-    k->p += 2;
-    uint32_t w = 0x42000000;
-    next(k);
-    if (k->c == 'p') {
-        w |= 8;
-    } else if (k->c == 'r') {
-        w |= 1;
-    } else if (k->c == 'w') {
-        next(k);
-        if (k->c == 'i')
-            w |= 2;
-        else if (k->c == 'r')
-            w |= 6;
-        else
-            op_unknown(a);
-    } else {
-        op_unknown(a);
-    }
-    next(k);
-    if (k->c != ' ' && k->c != 0)
-        op_unknown(a);
-    align_if_needed(a);
-    emit_long(a, w);
-}
-
 void op_dispatch(struct aspsx* a, struct cursor* k) {
+    if (a->v->ops_256) {
+        op_dispatch_256(a, k);
+        return;
+    }
     switch (k->c) {
     case 'a':
         op_a(a, k);
@@ -1818,9 +1734,6 @@ void op_dispatch(struct aspsx* a, struct cursor* k) {
         break;
     case 'u':
         op_u(a, k);
-        break;
-    case 't':
-        op_t(a, k);
         break;
     default:
         op_unknown(a);

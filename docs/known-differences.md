@@ -1,9 +1,10 @@
 # Known differences from the original executables
 
-What the originals do that this program does not reproduce. Two items can
-affect a valid input (1.07 with `-g`, 2.21 denormal doubles); the rest only
-happen on input the original rejects, crashes on, or handles by
-corrupting its own memory.
+What the originals do that this program does not reproduce. Three items can
+affect a valid input (1.07 with `-g`, 2.08 / 2.21 denormal doubles, 2.x
+line records before any `_` label); the rest only happen on input the
+original rejects, crashes on, or handles by corrupting its own memory.
+The DOS builds 2.56D and 2.79D behave as 2.56 / 2.79 unless noted.
 
 ## Valid input
 
@@ -17,10 +18,14 @@ writes more records. On the Psy-Q 3.0 library sources with `-g`, 439 of
 would need a byte-exact model of the original's heap contents. Without
 `-g` 1.07 writes no function records and matches.
 
-**2.21: denormal `.double` literals.** 2.21's run-time stores denormal
-results wrongly (`1e-308` comes out with twice the right mantissa; values
+**2.08 / 2.21: denormal `.double` literals.** The 2.08 / 2.21 run-time
+stores denormal results wrongly (`1e-308` comes out with twice the right mantissa; values
 near 4.9e-324 give unrelated bits). Every normal value matches; 2.34 and
-2.56 store denormals correctly and match.
+later store denormals correctly and match.
+
+**2.x: `.def .bf` or `.line` before any label starting with `_`.** The
+original writes a line record at a garbage address; this program writes 0.
+Compiler output always has such a label first (`__gnu_compiled_c`).
 
 ## Input the original rejects or crashes on
 
@@ -37,18 +42,45 @@ line (`.word 7/0, 7/0` reports one error, `.word (7/0)+(7/0)` reports
 "Unexpected characters at end of line"). This program reports each
 division, as 1.x does.
 
-**2.56 crashes** (no output) where 2.21 / 2.34 read or write harmlessly
-through a null pointer:
+**2.56 - 2.86 crash** (no output) where 2.21 / 2.34 read or write
+harmlessly through a null pointer:
 
 * `sgt rd, rs, symbol` (the low-half record reads operand 2's expression,
-  which is a register);
+  which is a register), up to 2.77;
 * debug directives outside their block: `.end`, `.frame`, `.mask`,
   `.fmask` with no open function; `.val`, `.scl`, `.size`, `.line`,
-  `.type`, `.tag`, `.dim`, `.endef` with no open `.def`.
+  `.type`, `.tag`, `.dim`, `.endef` with no open `.def`;
+* 2.67 on: a line record (`.ln`, `.line`) or function record (`.ent`)
+  before the first `.loc` (the current file is a null pointer until
+  then); 2.81 and 2.86 always write debug records, so this needs no `-g`
+  there;
+* `.begin` at a constant (2.81 and 2.86 even without `-g`).
 
-This program behaves as 2.21 / 2.34 there. 2.56 also crashes on `.begin`
-at a constant; 2.21 / 2.34 read their own code for the section id, and
-this program writes the same words.
+This program behaves as 2.21 / 2.34 there (file id 0 for the records
+before `.loc`; for `.begin` at a constant, 2.21 / 2.34 read their own code
+for the section id, and this program writes the same words).
+
+**2.x: `0x80000000 / -1` and `0x80000000 % -1`.** The x86 divide
+overflows: the X-32 builds stop after the banner, the Win32 builds die.
+This program gives 80000000h (remainder 0).
+
+**2.77 / 2.79: a `$gp` patch known in pass 2** (a `-x` `.extern` symbol
+later given a value with `.equ`). The original indexes its pass-2 table
+past the end and jumps through what follows; 2.81 added the entry
+("Internal error (gp) - please report"), which this program reproduces.
+For 2.77 / 2.79 it reports "internal error (patch 50)".
+
+**1.05 - 2.72D: an object file that cannot be created.** After "Could not
+open file" the originals carry on with the failed handle: 1.x, 2.08 and
+2.21 also print "Error writing object file", 2.34, 2.56D and 2.72D also
+"Error closing file", 2.56 / 2.67 crash. This program stops after the
+message, as 2.77 does. 1.x with `-q` also echoes the command tail there;
+this program prints an empty line.
+
+**2.77 on: an INI file whose last `NOGP=` line has no line end.** The
+original's line scan runs past its 16 KB buffer into its own pointers
+until it meets a CR, LF, 1Ah or `[`; this program stops at the end of the
+data. Only bytes there spelling a `NOGP=` line could make a difference.
 
 **2.x debug blocks through stale pointers.** Reproducing these would need
 the original's memory contents:

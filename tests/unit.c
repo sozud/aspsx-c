@@ -52,7 +52,7 @@ int main(void)
         } else if (strcmp(fn, "escape_char") == 0) {
             unhex(a2, buf, sizeof buf);
             const char *p = buf;
-            unsigned v = escape_char(atoi(a1), &p);
+            unsigned v = escape_char(atoi(a1), &p, false);
             printf("%u %td\n", v, p - buf);
         } else if (strcmp(fn, "parse_decimal") == 0) {
             unhex(a2, buf, sizeof buf);

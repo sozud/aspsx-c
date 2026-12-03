@@ -59,8 +59,8 @@ uint8_t sym_hash(const char* name, size_t* len) {
     return sum;
 }
 
-/* asm: escape_char (1.05 4773) */
-uint8_t escape_char(int c, const char** p) {
+/* asm: escape_char (1.05 4773, 2.21 675F) */
+uint8_t escape_char(int c, const char** p, bool octal3) {
     switch (c) {
     case 'b':
         return 8;
@@ -75,10 +75,13 @@ uint8_t escape_char(int c, const char** p) {
     }
     if (c < '0' || c > '9')
         return (uint8_t)c; /* \\, \", and any other character itself */
-    /* Octal, but the original accepts the digits 8 and 9 too (reproduced). */
+    /* Octal, but the original accepts the digits 8 and 9 too (reproduced);
+     * 2.21: at most three digits, ORed */
     uint8_t v = (uint8_t)(c - '0');
-    while ((unsigned)(**p - '0') <= 9)
-        v = (uint8_t)(v * 8 + (*(*p)++ - '0'));
+    for (int n = 1; (unsigned)(**p - '0') <= 9 && (!octal3 || n < 3); n++) {
+        uint8_t d = (uint8_t)(*(*p)++ - '0');
+        v = octal3 ? (uint8_t)(v << 3 | d) : (uint8_t)(v * 8 + d);
+    }
     return v;
 }
 

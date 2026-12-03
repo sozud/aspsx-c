@@ -1,4 +1,4 @@
-# aspsx: the Psy-Q ASPSX assembler (1.05 - 2.56) in portable C11.
+# aspsx: the Psy-Q ASPSX assembler (1.05 - 2.86) in portable C11.
 #
 #   make                 build/aspsx
 #   make check           golden tests (all versions), plus --lf and --gas

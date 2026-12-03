@@ -699,7 +699,6 @@ L0C24F	chipd32_59F	; Watcom C run-time: internal routine of module chipd32 (+59F
 L0C263	chipd32_5B3	; Watcom C run-time: internal routine of module chipd32 (+5B3, clib3r.lib 10.5)
 L0C276	chipd32_5C6	; Watcom C run-time: internal routine of module chipd32 (+5C6, clib3r.lib 10.5)
 L00101	cstrtx32_E1	; Watcom C run-time: internal routine of module cstrtx32 (+E1, cstrtx3r.obj 10.5)
-L00180	cstrtx32_160	; Watcom C run-time: internal routine of module cstrtx32 (+160, cstrtx3r.obj 10.5)
 L00230	cstrtx32_210	; Watcom C run-time: internal routine of module cstrtx32 (+210, cstrtx3r.obj 10.5)
 # -- carried over (later pass)
 L0061D	stmt_done	; err_resume target in pass 1: after a statement (or an error),

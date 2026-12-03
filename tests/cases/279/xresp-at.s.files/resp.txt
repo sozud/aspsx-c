@@ -1,0 +1,1 @@
+-G8 in.s -oout.obj -x@n.txt

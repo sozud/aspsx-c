@@ -894,6 +894,9 @@ static void convert_patch(struct gctx* g, const struct patch* q, size_t* cap) {
     case 0x1E:
         type = R_16;
         break;
+    case 0x64: /* 2.77 */
+        type = R_GPREL16;
+        break;
     default:
         fail(g, "%s: patch type has no ELF relocation", what);
     }

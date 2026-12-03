@@ -119,6 +119,31 @@ static void dir_data(struct aspsx* a, struct cursor* k, unsigned size) {
     end_statement(a, k);
 }
 
+/* asm: dir_dword (2.81): 8 bytes, little-endian, the high word the low
+ * word's sign; an unknown value: patch type 10h, high word 0. Not aligned. */
+static void dir_dword(struct aspsx* a, struct cursor* k) {
+    skip_blanks(a, k);
+    for (;;) {
+        a->vs_ptr = 0;
+        eval_expr(a, k);
+        uint8_t* out = a->code + a->code_ptr;
+        if (a->expr_known) {
+            uint64_t v = (uint64_t)(int64_t)(int32_t)a->expr_value;
+            for (int i = 0; i < 8; i++)
+                out[i] = (uint8_t)(v >> (8 * i));
+        } else {
+            tmp_put_expr(a, 0x10, a->vs_ptr);
+            memset(out + 4, 0, 4);
+        }
+        a->code_ptr += 8;
+        a->sect_pc += 8;
+        if (k->p[-1] != ',')
+            break;
+        next(k);
+    }
+    end_statement(a, k);
+}
+
 /* asm: dir_asciz / dir_ascii: "strings", with escapes */
 static void dir_ascii(struct aspsx* a, struct cursor* k, bool zero) {
     skip_blanks(a, k);
@@ -132,7 +157,7 @@ static void dir_ascii(struct aspsx* a, struct cursor* k, bool zero) {
                 break;
             if (k->c == '\\') {
                 next(k);
-                *out++ = escape_char(k->c, &k->p);
+                *out++ = escape_char(k->c, &k->p, a->v->octal3);
             } else {
                 *out++ = (uint8_t)k->c;
             }
@@ -258,20 +283,23 @@ static void dir_globl(struct aspsx* a, struct cursor* k) {
     end_statement(a, k);
 }
 
-/* asm: dir_extern: 1.x ignores the operands; 2.x: .extern name,size makes
- * name an external (XREF) with an id (the size is checked, not used) */
+/* asm: dir_extern / dir_ext: 1.x ignores the operands; 2.x: .extern
+ * name,size makes name an external (XREF) with an id */
 static void dir_extern(struct aspsx* a, struct cursor* k) {
     skip_blanks(a, k);
-    if (!a->v->counter_ids)
+    if (!a->v->extern_size)
         return;
     struct symbol* s = sym_operand(a, k);
     if (k->c != ',')
         asm_error(a, M_EXPECTED_COMMA_AFTER_OPE);
     next(k);
-    eval_const(a, k);
+    uint32_t size = eval_const(a, k);
     end_statement(a, k);
     s->flags |= SYM_XREF;
-    s->data_sect = a->sect_bss; /* never $gp, whatever the size */
+    /* $gp-relative only with 2.77's -x */
+    s->data_sect = a->opt_x && !(s->flags & SYM_NOGP) && size <= a->gp_size
+                       ? a->sect_sbss
+                       : a->sect_bss;
     new_id(a, s);
 }
 
@@ -308,6 +336,12 @@ static void dir_lcomm(struct aspsx* a, struct cursor* k) {
     } else {
         size = &a->lcommon_size;
         sect = 5;
+    }
+    if (a->v->lcomm_pow2) { /* asm: lcomm_align_tab */
+        static const uint8_t align[17] = {
+            1, 1, 2, 4, 4, 8, 8, 8, 8, 16, 16, 16, 16, 16, 16, 16, 16};
+        uint32_t m = align[n < 16 ? n : 16] - 1u;
+        *size = (*size + m) & ~m;
     }
     s->value = (*size & 0x00FFFFFF) | (uint32_t)sect << 24;
     if (a->v->lcomm_align4) /* 2.x: sizes rounded up to 4 */
@@ -366,6 +400,28 @@ static void func_begin(struct aspsx* a, struct symbol* s) {
     put32(&d->w[FN_START], a->sect_pc);
     d->w[FN_FILE] = a->dbg_file;
     put32(&d->w[FN_LINE], a->dbg_line);
+    a->shrink_frame = false;
+    a->frame_alloc.set = a->frame_free.set = false;
+}
+
+/* 2.86 -c: `w` (addiu $sp,$sp,n) is about to be emitted; the first of each
+ * sign is remembered, a second disarms the shrink */
+void frame_addiu(struct aspsx* a, uint32_t w) {
+    struct frame_word* f = w & 0x8000 ? &a->frame_alloc : &a->frame_free;
+    if (f->set) {
+        a->shrink_frame = false;
+        return;
+    }
+    *f = (struct frame_word){true, a->pool_count, a->code_ptr};
+}
+
+static void frame_adjust(struct aspsx* a, const struct frame_word* f, int d) {
+    uint8_t* p =
+        (f->block == a->pool_count ? a->code : a->pool[f->block]->data) + f->at;
+    uint16_t v = (uint16_t)(p[0] | p[1] << 8);
+    v = (uint16_t)(v + d);
+    p[0] = (uint8_t)v;
+    p[1] = (uint8_t)(v >> 8);
 }
 
 /* asm: func_end (.end, .def .ef) */
@@ -376,6 +432,10 @@ static void func_end(struct aspsx* a) {
         put32(&d->w[FN_END_LINE], a->dbg_line);
     }
     a->func_cur = 0;
+    if (a->shrink_frame && a->frame_alloc.set && a->frame_free.set) {
+        frame_adjust(a, &a->frame_alloc, 16);
+        frame_adjust(a, &a->frame_free, -16);
+    }
 }
 
 /* asm: block_begin: a lexical block inside the current function or block */
@@ -494,7 +554,8 @@ static void dir_endef(struct aspsx* a, struct cursor* k) {
         a->sect_pc = l ? (l->value & 0xFFFFFF) : 0;
         func_begin(a, a->label_sym);
         a->sect_pc = pc;
-        dbg_at(a, a->func_cur)->w[FN_FRAME_REG] = 0x0E;
+        if (!a->v->bf_keep_frame)
+            dbg_at(a, a->func_cur)->w[FN_FRAME_REG] = 0x0E;
         break;
     }
     default:
@@ -569,7 +630,10 @@ static void dir_line(struct aspsx* a, struct cursor* k) {
     uint32_t v = def_const(a, k, DF_LINE, 2);
     struct dbg* d = cur_def(a);
     if (a->debug && d && d->w[F_NEXT] == 0xFFFF && d->w[DF_SYM] == DEF_BF)
-        tmp_dbg_line(a, a->globl_code, 1, v);
+        tmp_dbg_line(a,
+                     a->v->underscore_line ? (uint16_t)a->underscore_code
+                                           : a->globl_code,
+                     1, v);
 }
 
 /* asm: dir_ln: .ln n, relative to the last function's first line */
@@ -579,6 +643,8 @@ static void dir_ln(struct aspsx* a, struct cursor* k) {
     uint32_t v = eval_const(a, k);
     end_statement(a, k);
     struct dbg* f = dbg_at(a, a->func_last);
+    if (!f && a->v->debug_always) /* 2.81: only after a function */
+        return;
     if (f)
         v += f->w[FN_LINE] | (uint32_t)f->w[FN_LINE + 1] << 16;
     a->expr_value = v - 1;
@@ -591,8 +657,16 @@ static void dir_loc(struct aspsx* a, struct cursor* k) {
     skip_blanks(a, k);
     uint32_t file = parse_decimal((uint8_t)(k->c - '0'), &k->p);
     k->p--;
-    if (a->v->counter_ids && file != 1) /* 2.x: one file only */
+    if (a->v->file_numbers) { /* 2.67: the latest .file with the number */
+        const struct file_rec* f = a->file_list;
+        while (f && f->num != file)
+            f = f->next;
+        if (!f)
+            asm_error(a, M_ILLEGAL_FILE_NUMBER);
+        a->dbg_file = f->id;
+    } else if (a->v->counter_ids && file != 1) { /* 2.x: one file only */
         asm_error(a, M_ILLEGAL_FILE_NUMBER);
+    }
     do
         next(k);
     while (k->c == ' ');
@@ -654,12 +728,17 @@ static void dir_frame(struct aspsx* a, struct cursor* k) {
     struct dbg* f = dbg_at(a, a->func_cur);
     if (f)
         f->w[FN_FRAME_REG] = r;
+    if (r == 29 && a->opt_compact)
+        a->shrink_frame = true;
     if (k->c != ',')
         asm_error(a, M_EXPECTED_COMMA_AFTER_OPE);
     next(k);
     uint32_t size = eval_const(a, k);
     if ((f = dbg_at(a, a->func_cur)))
         put32(&f->w[FN_FRAME_SIZE], size);
+    a->frame_size = (int32_t)size;
+    if (a->frame_size < 16 || a->frame_size > 0x7FBC)
+        a->shrink_frame = false;
     if (k->c != ',')
         asm_error(a, M_EXPECTED_COMMA_AFTER_OPE);
     next(k);
@@ -702,7 +781,9 @@ static char path_char(const char** p, bool keep_case) {
  * directory (ASPSX_CWD, e.g. "C:\WORK"; default C: and the root, as in
  * the emulator), "." and ".." removed.
  */
-void full_path(const char* in, char* out, bool keep_case) {
+void full_path(const char* in, char* out, const struct aspsx_version* v) {
+    bool keep_case = v->path_case;
+    bool sl = v->path_net_slash;
     const char* cwd = getenv("ASPSX_CWD");
     char drive = 'C';
     const char* dir = "";
@@ -712,7 +793,8 @@ void full_path(const char* in, char* out, bool keep_case) {
         drive = cwd[0];
         dir = cwd[2] == '\\' ? cwd + 3 : cwd + 2;
     }
-    if (in[0] == '\\' && in[1] == '\\') {
+    if ((in[0] == '\\' || (sl && in[0] == '/')) &&
+        (in[1] == '\\' || (sl && in[1] == '/'))) {
         /* a network name: as it is */
     } else if (in[1] == ':') {
         *o++ = path_char(&in, false);
@@ -771,9 +853,13 @@ static void dir_file(struct aspsx* a, struct cursor* k) {
     char name[LINE_MAX + 64];
 
     skip_blanks(a, k);
-    /* only the low word is stored (asm: mov expr_value, cx) */
-    uint16_t num = (uint16_t)parse_decimal((uint8_t)(k->c - '0'), &k->p);
-    a->expr_value = (a->expr_value & 0xFFFF0000) | num;
+    uint32_t num = parse_decimal((uint8_t)(k->c - '0'), &k->p);
+    if (a->v->file_numbers) {
+        a->expr_value = num;
+    } else { /* only the low word is stored (asm: mov expr_value, cx) */
+        num = (uint16_t)num;
+        a->expr_value = (a->expr_value & 0xFFFF0000) | num;
+    }
     k->p--;
     do
         next(k);
@@ -790,7 +876,7 @@ static void dir_file(struct aspsx* a, struct cursor* k) {
                 break;
             if (k->c == '\\') {
                 next(k);
-                *d++ = (char)escape_char(k->c, &k->p);
+                *d++ = (char)escape_char(k->c, &k->p, a->v->octal3);
             } else {
                 *d++ = (char)k->c;
             }
@@ -810,14 +896,23 @@ static void dir_file(struct aspsx* a, struct cursor* k) {
     }
 
     struct file_rec* f = xcalloc(sizeof *f);
-    f->seg = mem_alloc_bytes(a, 5 + 0x60);
+    f->seg = mem_alloc_bytes(a, a->v->file_numbers ? 0x0B + 0x400 : 5 + 0x60);
     if (a->v->counter_ids)
         f->id = next_lnk_id(a);
     f->next = a->file_list;
     a->file_list = f;
-    a->dbg_file = a->v->counter_ids ? f->id : num; /* 2.x: the entry itself */
+    if (!a->v->file_numbers) /* 2.67: .loc chooses the entry */
+        a->dbg_file = a->v->counter_ids ? f->id : num; /* 2.x: the entry */
     f->num = num;
-    full_path(name, f->path, a->v->path_case);
+    if (a->file_prefix[0]) { /* 2.67 -P: the prefix and the base name */
+        const char* base = name;
+        for (const char* s = name; *s; s++)
+            if (*s == '/' || *s == '\\')
+                base = s + 1;
+        snprintf(f->path, sizeof f->path, "%s%s", a->file_prefix, base);
+    } else {
+        full_path(name, f->path, a->v);
+    }
     f->len = (uint8_t)strlen(f->path);
 }
 
@@ -1077,6 +1172,10 @@ static void dir_org(struct aspsx* a, struct cursor* k) {
 static void dir_section(struct aspsx* a, struct cursor* k) {
     if (!take2(k, "ti") || !take2(k, "on"))
         op_unknown(a);
+    if (!a->v->cond_asm) { /* 2.08: jumps into asm_line's dispatch */
+        statement(a, k->p);
+        return;
+    }
     skip_blanks(a, k);
     struct symbol* s = sym_operand(a, k);
     if (!(s->flags & SYM_SECTION)) {
@@ -1096,6 +1195,11 @@ static void dir_section(struct aspsx* a, struct cursor* k) {
 }
 
 /* dispatch */
+
+/* after ".cto" / ".dto": "rs" (2.21 - 2.79: "t", sic) */
+static bool ctors_tail(const struct aspsx* a, struct cursor* k) {
+    return a->v->ctors_rs ? take2(k, "rs") : take(k, 't');
+}
 
 static void section(struct aspsx* a, struct cursor* k, struct symbol* s) {
     end_operand(a, k);
@@ -1160,15 +1264,20 @@ void dir_dispatch(struct aspsx* a, struct cursor* k) {
             dir_comm(a, k);
             return;
         }
-        if (a->v->ctors && IS("to") && take(k, 't')) { /* sic: .ctot */
+        if (a->v->ctors && IS("to") && ctors_tail(a, k)) {
             section(a, k, a->sect_ctors);
             return;
         }
         break;
     case 'd':
-        if (a->v->ctors && IS("to")) { /* sic: .dtot */
-            if (take(k, 't')) {
+        if (a->v->ctors && IS("to")) {
+            if (ctors_tail(a, k)) {
                 section(a, k, a->sect_dtors);
+                return;
+            }
+        } else if (a->v->dword && IS("wo")) {
+            if (take2(k, "rd")) {
+                dir_dword(a, k);
                 return;
             }
         } else if (IS("at")) {
@@ -1203,26 +1312,26 @@ void dir_dispatch(struct aspsx* a, struct cursor* k) {
                 }
                 break;
             }
-            if (a->v->dirs_2x && k->c == 'i') { /* .endif */
+            if (a->v->cond_asm && k->c == 'i') { /* .endif */
                 if (take(k, 'f')) {
                     dir_else_endif(a, k, false);
                     return;
                 }
                 break;
             }
-            if (a->v->dirs_2x && k->c == 0) /* .end alone: nothing */
+            if (a->v->cond_asm && k->c == 0) /* .end alone: nothing */
                 return;
             k->p--;
             {
                 dir_ent(a, k, false);
                 return;
             }
-        } else if (a->v->dirs_2x && IS("qu")) {
+        } else if (a->v->cond_asm && IS("qu")) {
             {
                 dir_equ(a, k);
                 return;
             }
-        } else if (a->v->dirs_2x && IS("ls")) {
+        } else if (a->v->cond_asm && IS("ls")) {
             if (take(k, 'e')) {
                 dir_else_endif(a, k, true);
                 return;
@@ -1247,7 +1356,7 @@ void dir_dispatch(struct aspsx* a, struct cursor* k) {
     case 'f':
         if (IS("il")) {
             next(k);
-            if (k->c == 'l' && a->v->dirs_2x) {
+            if (k->c == 'l' && a->v->cond_asm) {
                 dir_fill(a, k);
                 return;
             }
@@ -1305,7 +1414,7 @@ void dir_dispatch(struct aspsx* a, struct cursor* k) {
                 dir_include(a, k);
                 return;
             }
-        } else if (a->v->dirs_2x && w[0] == 'f') {
+        } else if (a->v->cond_asm && w[0] == 'f') {
             {
                 dir_if(a, k);
                 return;

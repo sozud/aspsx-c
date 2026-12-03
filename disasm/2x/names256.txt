@@ -440,7 +440,7 @@ L403DCE	align_long	; Pad the section with zeros to a multiple of 4 (+5: of 2).
 L40451D	op_beqz	; Op-code "beqz" (also the start of longer op-codes with this prefix).
 L4059EB	op_lco	; Op-code "lco" (also the start of longer op-codes with this prefix).
 L405FA9	emit_li	; Emit a load of the 32-bit constant in the second operand into
-L407129	op_not	; Op-code "not" (also the start of longer op-codes with this prefix).
+L4071F9	op_not	; Op-code "not" (also the start of longer op-codes with this prefix).
 L407173	emit_nop	; Emit a nop (0).
 L407567	op_rol	; Op-code "rol" (also the start of longer op-codes with this prefix).
 L40795A	op_sco	; Op-code "sco" (also the start of longer op-codes with this prefix).

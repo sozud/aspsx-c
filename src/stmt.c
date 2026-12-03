@@ -36,9 +36,8 @@ static void assign(struct aspsx* a, struct cursor* k) {
                           (uint32_t)top[-2] << 24);
 }
 
-/* `p`: first character after the label */
-
-static void statement(struct aspsx* a, const char* p) {
+/* `p`: first character after the label (asm: L01615 (2.08)) */
+void statement(struct aspsx* a, const char* p) {
     int c = (uint8_t)*p;
 
     a->sect_mark = a->sect_pc;
@@ -86,8 +85,8 @@ static struct symbol* local_label(struct aspsx* a, unsigned num) {
     return sym_find_add(a, &q);
 }
 
-/* asm: asm_line (2.21 1665): labels may be indented but need a colon;
- * the keyword is made lower case in place (dots skipped) */
+/* asm: asm_line (2.08 1519, 2.21 1665): labels may be indented but need a
+ * colon; 2.21 makes the keyword lower case in place (dots skipped) */
 static void asm_line_2x(struct aspsx* a) {
     char *p = a->line_buf, *start;
 
@@ -125,10 +124,11 @@ static void asm_line_2x(struct aspsx* a) {
         }
     }
     /* bytes above 'z' are "lowered" (+20h) too */
-    for (uint8_t* q = (uint8_t*)start;
-         *q == '.' || (*q >= 'A' && !(*q > 'Z' && *q < 'a')); q++)
-        if (*q != '.' && !(*q >= 'a' && *q <= 'z'))
-            *q = (uint8_t)(*q + 0x20);
+    if (a->v->lower_keywords)
+        for (uint8_t* q = (uint8_t*)start;
+             *q == '.' || (*q >= 'A' && !(*q > 'Z' && *q < 'a')); q++)
+            if (*q != '.' && !(*q >= 'a' && *q <= 'z'))
+                *q = (uint8_t)(*q + 0x20);
     statement(a, start);
 }
 

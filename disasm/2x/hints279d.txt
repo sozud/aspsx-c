@@ -1,0 +1,23 @@
+# Hints for the 2.79D symboliser (tools/aspsx/emit32x.py --hints), from
+# tools/aspsx/symcheck.py against the Win32 2.79 source
+# ptrarg <routine> <register>: the register is a pointer parameter
+ptrarg B219 eax    # file_write: write EBX bytes from [EAX] (Watcom fwrite)
+# nosym <insn>: a number that equals an address by chance
+nosym AD78         # parse_cmdline: mov [cpu_code], 1770h (the -m CPU code)
+nosym B7C3         # fopen: push 180h (permission bits)
+nosym D2CF         # mktime: 86400 seconds per day (15180h, inside the BSS range)
+nosym D310
+nosym D32B
+nosym D758         # __brktime: 86400 again
+nosym D766
+nosym D775
+nomem D74E         # __brktime: lea esi, [edx+86400]
+# immsym <insn>: an address the analysis does not see
+immsym B14D        # read_ini: mov edi, offset ini_keywords (the INI keyword list in the code)
+immsym 10405       # __init_8087_: mov edx, offset (fnsave helper)
+immsym 1040A       # __init_8087_: mov ebx, offset (frstor helper)
+# seed <addr>: code to decode that the gap scan leaves as bytes
+seed B574          # interrupt stub 1 the extender calls (x32.REFS fields 0xDD7 / 0x4627)
+seed B585          # interrupt stub 2 (fields 0x1FCB / 0x3323)
+seed AC2B          # parse_cmdline: mov esi, offset msg (unreachable, after stc / ret)
+seed 103A8         # call dword ptr [hook] after a ret (unreachable)

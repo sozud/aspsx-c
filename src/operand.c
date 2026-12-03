@@ -10,7 +10,9 @@ void emit_long(struct aspsx* a, uint32_t w) {
     a->load_reg = 0;
     if (a->hilo_wait) /* 2.34: counts down the HI/LO window */
         a->hilo_wait--;
-    if (a->cop2_wait) /* 2.56 */
+    if (a->fp_wait) /* 2.56 */
+        a->fp_wait--;
+    if (a->cop2_wait)
         a->cop2_wait--;
     a->movable = false;
     for (int k = 0; k < 4; k++)
@@ -95,8 +97,6 @@ void wait_hilo(struct aspsx* a, uint32_t w) {
 void check_reg(struct aspsx* a, unsigned reg) {
     if (a->nocheck) /* 2.21 / 2.34: a coprocessor register, lwl / lwr */
         return;
-    if (a->v->cop_kinds && a->cop_kind[a->op_index & 3])
-        return;
     if ((uint8_t)reg == 1 && a->at_avail)
         warn(a, M_USE_OF_AT_REGISTER, 0);
     if (a->v->hazards) /* 2.34: load_hazard in the handlers instead */
@@ -139,7 +139,7 @@ void end_operand(struct aspsx* a, struct cursor* k) {
 }
 
 /* asm: parse_reg */
-static unsigned parse_reg(struct aspsx* a, struct cursor* k) {
+unsigned parse_reg(struct aspsx* a, struct cursor* k) {
     size_t save = a->vs_ptr;
 
     eval(a, k);
@@ -202,25 +202,19 @@ void parse_operands(struct aspsx* a, struct cursor* k) {
         a->op_reg[i] = -1;
         a->op_expr[i] = 0;
     }
-    if (!a->cop_kind_set) /* asm: parse_operands (2.56) */
-        memset(a->cop_kind, 0, sizeof a->cop_kind);
-    a->cop_kind_set = false;
     a->vs_ptr = 0;
     a->op_count = 1;
-    a->op_index = 0;
     a->op_expr[0] = parse_operand(a, k, &a->op_reg[0]);
     a->nocheck = a->nocheck2;
     a->nocheck2 = false;
     if (k->c == ',') {
         next(k);
         a->op_count = 2;
-        a->op_index = 1;
         a->op_expr[1] = parse_operand(a, k, &a->op_reg[1]);
         a->nocheck = false;
         if (k->c == ',') {
             next(k);
             a->op_count = 3;
-            a->op_index = 2;
             a->op_expr[2] = parse_operand(a, k, &a->op_reg[2]);
         }
     }

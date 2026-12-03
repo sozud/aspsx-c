@@ -10,14 +10,25 @@ void print_char(struct aspsx* a, int c) {
     putchar(c);
 }
 
-/* asm: print_str. (A 0FFh byte made the original wait for a key press;
- * none of its strings has one.) */
-void print_str(struct aspsx* a, const char* s) {
+static void print_raw(struct aspsx* a, const char* s) {
     for (; *s; s++)
         print_char(a, *s);
 }
 
-void print_crlf(struct aspsx* a) { print_str(a, "\r\n"); }
+/* asm: print_str: message text. (A 0FFh byte made the original wait for a
+ * key press; none of its strings has one.) */
+void print_str(struct aspsx* a, const char* s) {
+    for (; *s; s++)
+        if (!(a->v->lf_messages && s[0] == '\r' && s[1] == '\n'))
+            print_char(a, *s);
+}
+
+/* asm: print_crlf (2.77: print_newline) */
+void print_crlf(struct aspsx* a) {
+    if (!a->v->lf_messages)
+        print_char(a, '\r');
+    print_char(a, '\n');
+}
 
 /* asm: print_int (fmt_int): the values printed (counts, character codes,
  * tenths of seconds) are below 8000h, so its sign never shows */
@@ -79,7 +90,7 @@ void report_msg(struct aspsx* a, const char* msg, bool warning) {
             print_long(a, arg++->v);
             break;
         case 's':
-            print_str(a, arg++->s);
+            print_raw(a, arg++->s);
             break;
         default: { /* 'n': a symbol name */
             const struct symbol* s = arg++->sym;
@@ -91,7 +102,7 @@ void report_msg(struct aspsx* a, const char* msg, bool warning) {
     }
     print_crlf(a);
     if (!a->banner) { /* (the original also skips it after a write error) */
-        print_str(a, a->line_buf);
+        print_raw(a, a->line_buf);
         print_crlf(a);
     }
 }
