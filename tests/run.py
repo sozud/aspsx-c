@@ -10,8 +10,8 @@ executables (the goldens shipped here were checked against them; see
 docs/testing.md). `check` compares a build against them. `--lf` also runs
 every case as an LF copy with --lf, which must give the same results.
 `--gas` assembles every error-free 2.x case with --gas (needs no golden:
-it must succeed). Cases in tests/cases/gas/ always run with --gas (2.34) and
-their GNU as output is compared.
+it must succeed). Cases in tests/cases/gas/ (2.34) and gas267/ (2.67) always
+run with --gas and their GNU as output is compared.
 
 A case is tests/cases/<group>/<name>.s (or .s.gz). Optional first lines:
 `# options: ...` (default -G0), `# args: ...` (the whole command line), `#
@@ -54,7 +54,7 @@ GROUPS = {
     '286': G267 + ['277', '279', '281', '286'],
 }
 SLOW = {'105': ['slow']}
-GAS = {'234': ['gas']}          # assembled with --gas, the output compared
+GAS = {'234': ['gas'], '267': ['gas267']}
 # cases the originals get wrong (docs/known-differences.md): division by
 # zero, 2.08 / 2.21 denormals, 2.56 - 2.86 crashes on debug directives
 # outside their block, on sgt with a symbol (to 2.77), on debug records

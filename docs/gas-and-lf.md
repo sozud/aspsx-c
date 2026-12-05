@@ -31,7 +31,10 @@ For decompilation builds that pull in splat-generated assembly, these
 lines are copied to the output unchanged, at their place in the section,
 instead of being assembled:
 
-* everything between cc1's `#APP` and `#NO_APP` (inline asm);
+* cc1's `#APP` ... `#NO_APP` blocks (inline asm) that ASPSX cannot
+  assemble: those with `.include`, `.set push` / `.set pop`, `.balign`,
+  splat's `glabel` / `jlabel` / `dlabel`, or a register name ASPSX does not
+  define (`$zero`, `$t0`, ...);
 * lines ending in `# maspsx-keep`;
 * `.include ".../labels.inc"` and `.../macro.inc`.
 
@@ -42,8 +45,11 @@ Limits: ASPSX computes branch offsets without knowing the size of the
 pass-through text, so a branch across it is left to GNU as to resolve; any
 other value ASPSX computes across pass-through text (such as `.word
 L2-L1`) would be wrong. `.align` in a section that holds pass-through text
-is written as `.balign` for GNU as. Inline asm is assembled by GNU as, not ASPSX (GNU as
-writes `move` as `or` and adds no load-delay nops).
+is written as `.balign` for GNU as. Other inline asm is assembled by ASPSX,
+as by the original; pass-through inline asm is assembled by GNU as, which
+writes `move` as `or` and adds no load-delay nops, so a load just before
+such a block gets no nop for it. A label at an offset that has
+pass-through text before and after it is taken to be the later one.
 
 ### How it was checked
 

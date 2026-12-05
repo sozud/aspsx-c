@@ -1,0 +1,57 @@
+# GNU as source from aspsx --gas (in.s)
+	.set	noreorder
+	.set	noat
+	.globl	f
+	.globl	h
+	.text
+	.balign	4
+	.align	0
+gcc2_compiled.:
+	.word	0x11111111
+	.set	push
+	.set	pop
+	.set	noreorder
+	.set	noat
+	.text
+	.align	0
+f:
+.L_aspsx_2_0:
+	.word	0x03E00008
+	.word	0x00000000
+h:
+.L_aspsx_hi0:
+	.word	0x3C020000
+	.word	0xAFA00000
+	.reloc	.L_aspsx_hi0, R_MIPS_HI16, .L_aspsx_6_11000
+	.reloc	., R_MIPS_LO16, .L_aspsx_6_11000
+	.word	0x24420000
+	.reloc	.L_aspsx_hi1, R_MIPS_HI16, .L_aspsx_6_11004
+	.reloc	., R_MIPS_LO16, .L_aspsx_6_11004
+	.word	0x24840000
+	.word	0x22222222
+	.set	push
+	.set	pop
+	.set	noreorder
+	.set	noat
+	.text
+	.align	0
+.L_aspsx_hi1:
+	.word	0x3C040000
+.L_aspsx_hi2:
+	.word	0x3C070000
+	.reloc	.L_aspsx_hi2, R_MIPS_HI16, .L_aspsx_2_0
+	.reloc	., R_MIPS_LO16, .L_aspsx_2_0
+	.word	0x24E70000
+	.word	0x03E00008
+	.word	0x00000000
+	.section	.bss
+	.balign	4
+	.align	0
+big:
+	.space	69632
+v:
+.L_aspsx_6_11000:
+	.space	4
+w:
+.L_aspsx_6_11004:
+	.space	4

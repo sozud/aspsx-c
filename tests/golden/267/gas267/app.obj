@@ -1,0 +1,18 @@
+# GNU as source from aspsx --gas (in.s)
+	.set	noreorder
+	.set	noat
+	.text
+	.balign	4
+	.align	0
+f:
+	.word	0x8CCA0000
+	.word	0x00000000
+	.word	0x488A4000
+	.word	0x8CCB0000
+	addu	$2, $11, $zero
+	.set	noreorder
+	.set	noat
+	.text
+	.align	0
+	.word	0x03E00008
+	.word	0x00000000

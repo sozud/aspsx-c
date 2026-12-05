@@ -1,18 +1,19 @@
 /*
  * GNU as output mode (--gas): not part of the original.
  *
- * Pass 1 keeps pass-through lines (include-asm blocks: cc1's #APP ...
- * #NO_APP text, lines ending in "# maspsx-keep", .include of labels.inc /
- * macro.inc) out of the assembler and marks their place in the record
- * stream; pass 2 writes the LNK object to a temporary file, with a
- * GAS_LNK_TEXT record at each mark. gas_write then translates that object
- * into GNU as source: section bytes as data, labels at their offsets, a
- * .reloc per patch, and the pass-through text in place.
+ * Pass 1 keeps pass-through lines (the #APP blocks app_block_gnu picks,
+ * lines ending in "# maspsx-keep", .include of labels.inc / macro.inc) out
+ * of the assembler and marks their place in the record stream; pass 2 writes
+ * the LNK object to a temporary file, with a GAS_LNK_TEXT record at each
+ * mark. gas_write then translates that object into GNU as source: section
+ * bytes as data, labels at their offsets, a .reloc per patch, and the
+ * pass-through text in place.
  *
  * Patches map to relocations as in lnk2elf, so GNU as on the output gives
  * the ELF lnk2elf makes from the object. Targets inside the file are written
  * as labels, so pass-through bytes in between move them correctly.
  */
+#include <ctype.h>
 #include <stdarg.h>
 #include <stdlib.h>
 #include <string.h>
@@ -54,6 +55,74 @@ static bool labels_include(const char* s, size_t n) {
     const char* base = s + n - 1 - l;
     return (l == 10 && memcmp(base, "labels.inc", 10) == 0) ||
            (l == 9 && memcmp(base, "macro.inc", 9) == 0);
+}
+
+/* A register name ASPSX defines (make_registers), or a $L label */
+static bool aspsx_dollar(const struct aspsx* a, const char* n, size_t l) {
+    static const char* const named[] = {"fp", "gp", "sp", "kt0", "kt1"};
+    size_t k = 0;
+
+    while (k < l && n[k] >= '0' && n[k] <= '9')
+        k++;
+    if (l && k == l)
+        return true;
+    if (l > 1 && n[0] == 'L' && n[1] >= '0' && n[1] <= '9')
+        return true;
+    for (size_t i = 0; i < sizeof named / sizeof *named; i++)
+        if (strlen(named[i]) == l && memcmp(named[i], n, l) == 0)
+            return true;
+    if (!a->v->fp_regs)
+        return false;
+    if (l == 2 && memcmp(n, "at", 2) == 0)
+        return true;
+    if (l > 3 && memcmp(n, "fcc", 3) == 0)
+        k = 3;
+    else if (l > 1 && n[0] == 'f')
+        k = 1;
+    else
+        return false;
+    while (k < l && n[k] >= '0' && n[k] <= '9')
+        k++;
+    return k == l;
+}
+
+/* The #APP block after the line at `s` holds GNU as source ASPSX cannot
+ * assemble. Any other inline asm is assembled, as by the original. */
+static bool app_block_gnu(struct aspsx* a, const char* s) {
+    const struct source* src = a->src;
+    size_t off = src->base + (size_t)((const uint8_t*)s - a->dmem);
+    const char *p = src->data + off, *end = src->data + src->len;
+
+    while (p < end && *p != '\n')
+        p++;
+    while (p < end) {
+        const char *b = ++p, *e;
+        while (p < end && *p != '\n')
+            p++;
+        e = p;
+        while (b < e && blank(*b))
+            b++;
+        while (e > b && (blank(e[-1]) || e[-1] == '\r'))
+            e--;
+        size_t n = (size_t)(e - b);
+        if (n == 7 && memcmp(b, "#NO_APP", 7) == 0)
+            return false;
+        if (word_then(b, n, ".include", "") ||
+            word_then(b, n, ".set", "push") || word_then(b, n, ".set", "pop") ||
+            word_then(b, n, ".balign", "") || word_then(b, n, "glabel", "") ||
+            word_then(b, n, "jlabel", "") || word_then(b, n, "dlabel", ""))
+            return true;
+        for (const char* q = b; q < e; q++) {
+            if (*q != '$')
+                continue;
+            const char* r = ++q;
+            while (q < e && (isalnum((unsigned char)*q) || *q == '_'))
+                q++;
+            if (!aspsx_dollar(a, r, (size_t)(q - r)))
+                return true;
+        }
+    }
+    return false;
 }
 
 /* the text, and a mark at the current code position */
@@ -113,7 +182,7 @@ bool gas_source_line(struct aspsx* a, const char* s, size_t n) {
         b++, m--;
     while (m && (blank(b[m - 1]) || b[m - 1] == '\r'))
         m--;
-    if (m == 4 && memcmp(b, "#APP", 4) == 0) {
+    if (m == 4 && memcmp(b, "#APP", 4) == 0 && app_block_gnu(a, s)) {
         g->in_app = true;
         return true;
     }
@@ -1066,12 +1135,16 @@ static void target_label(
     snprintf(buf, size, ".L_aspsx_%u_%x", s->id, (unsigned)off);
 }
 
-/* the pass-through count of a label at `off` of section `s`, -1: none */
+/* the pass-through count of a label at `off` of section `s`, -1: none.
+ * Of labels on both sides of pass-through text, the later one: a target
+ * starts code more often than it ends it. */
 static int64_t label_marks(const int64_t* marks_of, int s, uint32_t off) {
+    int64_t m = -1;
     for (size_t i = 0; marks_of[2 * i] >= 0; i++)
-        if (marks_of[2 * i] == ((int64_t)s << 32 | off))
-            return marks_of[2 * i + 1];
-    return -1;
+        if (marks_of[2 * i] == ((int64_t)s << 32 | off) &&
+            marks_of[2 * i + 1] > m)
+            m = marks_of[2 * i + 1];
+    return m;
 }
 
 /* the label of section `s` at `off`, once */
@@ -1116,9 +1189,22 @@ static void write_data(
     }
 }
 
+/* A field relocated against a label: the addend goes in the label
+ * expression, so the field is cleared (before any word is written: a HI16
+ * can precede its LO16). */
+static void clear_field(struct gctx* g, int s, const struct reloc* r) {
+    uint8_t* d = g->sects[s].data + r->off;
+
+    if (r->type == R_32)
+        put32le(d, 0);
+    else if (r->type == R_26)
+        put32le(d, get32le(d) & 0xFC000000);
+    else
+        put16le(d, 0);
+}
+
 static void write_reloc(struct gctx* g, int s, const struct reloc* r) {
     char pos[64], tgt[300];
-    uint8_t* d = g->sects[s].data + r->off;
     uint32_t off;
 
     if (r->type == R_HI16 && r->hi_label >= 0)
@@ -1137,12 +1223,6 @@ static void write_reloc(struct gctx* g, int s, const struct reloc* r) {
         int64_t rest = !in ? r->a : r->type == R_PC16 ? -4 : 0;
         if (rest)
             cat(tgt, sizeof tgt, "%+lld", (long long)rest);
-        if (r->type == R_32)
-            put32le(d, 0);
-        else if (r->type == R_26)
-            put32le(d, get32le(d) & 0xFC000000);
-        else
-            put16le(d, 0);
     }
     fprintf(g->out, "\t.reloc\t%s, %s, %s\n", pos, rname(r->type), tgt);
 }
@@ -1295,7 +1375,8 @@ static void write_source(struct gctx* g) {
         nf++;
     }
     /* relocations at their fields (a HI16 at its LO16), their targets,
-     * and labels at HI16s written before a later LO16 */
+     * and labels at HI16s written before a later LO16 or with pass-through
+     * text between them */
     int nhi = 0;
     for (int s = 0; s < g->nsects; s++) {
         for (size_t i = 0; i < g->nrel[s]; i++) {
@@ -1304,20 +1385,16 @@ static void write_source(struct gctx* g) {
             if (r->k.is_sect) {
                 target_in(g, r, &off);
                 want_target(g, r->k.idx, off, marks_of);
+                clear_field(g, s, r);
             }
             int c = place(g, s, r->off, -1), cl = c;
             if (r->type == R_HI16) {
                 uint32_t lo = g->rel[s][r->lo].off;
                 cl = place(g, s, lo, -1);
-                if (r->off < lo) {
+                if (r->off < lo || c != cl) {
                     r->hi_label = nhi++;
                     snprintf(buf, sizeof buf, ".L_aspsx_hi%d", r->hi_label);
                     add_label(g, c, r->off, buf);
-                } else if (c != cl) {
-                    fail(g,
-                         "HI16 at %s+%#x: its LO16 is earlier, in another part "
-                         "of the section",
-                         g->sects[s].name, (unsigned)r->off);
                 }
             }
             add_ev(g, cl, r->type == R_HI16 ? g->rel[s][r->lo].off : r->off,
