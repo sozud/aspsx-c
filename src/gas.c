@@ -2176,9 +2176,48 @@ static bool run_as(struct aspsx* a, const char* src) {
     return status == 0;
 }
 
+/* gas_write's work: errors leave through fail (longjmp) */
+static void translate(struct gctx* g) {
+    struct aspsx* a = g->a;
+    char as_src[LINE_MAX + 8];
+
+    read_object(g);
+    g->rel = xcalloc((size_t)(g->nsects ? g->nsects : 1) * sizeof *g->rel);
+    g->nrel = xcalloc((size_t)(g->nsects ? g->nsects : 1) * sizeof *g->nrel);
+    size_t* caps = xcalloc((size_t)(g->nsects ? g->nsects : 1) * sizeof *caps);
+    for (size_t i = 0; i < g->npatches; i++)
+        convert_patch(g, &g->patches[i], &caps[g->patches[i].sect]);
+    free(caps);
+    for (int s = 0; s < g->nsects; s++)
+        order_relocs(g, s);
+    bool elf = a->gas.elf && !a->gas.any && !a->gas.bss_commons;
+    /* --elf-with-gas-passthrough: the GNU as source beside the object */
+    const char* name = a->obj_name;
+    if (a->gas.elf && !elf) {
+        snprintf(as_src, sizeof as_src, "%s.s", a->obj_name);
+        name = as_src;
+    }
+    g->out = fopen(name, elf ? "wb" : "w");
+    if (!g->out)
+        fail(g, "cannot create %s", name);
+    if (elf) {
+        add_dwarf(g);
+        write_elf(g);
+    } else
+        write_source(g);
+    if (fclose(g->out))
+        fail(g, "cannot write %s", name);
+    g->out = NULL;
+    if (name == as_src) {
+        bool as_ok = run_as(a, as_src);
+        remove(as_src);
+        if (!as_ok)
+            fail(g, "%s failed", a->gas.as_prog);
+    }
+}
+
 bool gas_write(struct aspsx* a) {
     struct gctx* g = xcalloc(sizeof *g);
-    char as_src[LINE_MAX + 8];
     long n;
     uint8_t* buf = NULL;
     bool ok = true;
@@ -2194,42 +2233,12 @@ bool gas_write(struct aspsx* a) {
     buf = xrealloc(NULL, (size_t)n + 1);
     g->b = buf;
     g->len = fread(buf, 1, (size_t)n, a->obj);
+    /* through a volatile pointer, so that translate (and what it inlines) is
+     * not inlined here: the locals of a function that calls setjmp may be
+     * clobbered by longjmp */
+    static void (* volatile translate_fn)(struct gctx*) = translate;
     if (setjmp(g->fail) == 0) {
-        read_object(g);
-        g->rel = xcalloc((size_t)(g->nsects ? g->nsects : 1) * sizeof *g->rel);
-        g->nrel =
-            xcalloc((size_t)(g->nsects ? g->nsects : 1) * sizeof *g->nrel);
-        size_t* caps =
-            xcalloc((size_t)(g->nsects ? g->nsects : 1) * sizeof *caps);
-        for (size_t i = 0; i < g->npatches; i++)
-            convert_patch(g, &g->patches[i], &caps[g->patches[i].sect]);
-        free(caps);
-        for (int s = 0; s < g->nsects; s++)
-            order_relocs(g, s);
-        bool elf = a->gas.elf && !a->gas.any && !a->gas.bss_commons;
-        /* --elf-with-gas-passthrough: the GNU as source beside the object */
-        const char* name = a->obj_name;
-        if (a->gas.elf && !elf) {
-            snprintf(as_src, sizeof as_src, "%s.s", a->obj_name);
-            name = as_src;
-        }
-        g->out = fopen(name, elf ? "wb" : "w");
-        if (!g->out)
-            fail(g, "cannot create %s", name);
-        if (elf) {
-            add_dwarf(g);
-            write_elf(g);
-        } else
-            write_source(g);
-        if (fclose(g->out))
-            fail(g, "cannot write %s", name);
-        g->out = NULL;
-        if (name == as_src) {
-            bool as_ok = run_as(a, as_src);
-            remove(as_src);
-            if (!as_ok)
-                fail(g, "%s failed", a->gas.as_prog);
-        }
+        translate_fn(g);
     } else {
         fprintf(stderr, "aspsx: --gas: %s\n", g->msg);
         if (g->out)
