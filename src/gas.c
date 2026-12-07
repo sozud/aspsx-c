@@ -237,7 +237,8 @@ enum { MAX_NODES = 512, MAX_TERMS = 16 };
 struct gsec {
     uint16_t id;
     char name[260];
-    const char* kind; /* the name without a -s group prefix */
+    size_t kind; /* where the name without a -s group prefix starts in it (an
+                  * offset, as the array moves when it grows) */
     bool nobits;
     bool debug; /* a DWARF section: not loaded */
     uint8_t* data;
@@ -789,17 +790,17 @@ static void read_object(struct gctx* g) {
                      "record at file offset %#zx: section id %u defined twice",
                      at, n->id);
             p = pstr(g, p + 5, n->name);
-            n->kind = n->name;
+            n->kind = 0;
             for (int i = 0; i < ngroups; i++) {
                 size_t l = strlen(groups[i].name);
                 if (groups[i].id == grp &&
                     strncmp(n->name, groups[i].name, l) == 0 &&
                     n->name[l] == '.')
-                    n->kind = n->name + l;
+                    n->kind = l;
             }
-            n->nobits =
-                !strcmp(n->kind, ".bss") || !strcmp(n->kind, ".sbss") ||
-                !strncmp(n->kind, ".bss.", 5) || !strncmp(n->kind, ".sbss.", 6);
+            const char* k = n->name + n->kind;
+            n->nobits = !strcmp(k, ".bss") || !strcmp(k, ".sbss") ||
+                        !strncmp(k, ".bss.", 5) || !strncmp(k, ".sbss.", 6);
             g->nsects++;
             break;
         }
@@ -1189,7 +1190,7 @@ static const char* rname(uint8_t t) {
 
 static void sect_directive(struct gctx* g, const struct gsec* s, bool first) {
     const char *n = strcmp(s->name, ".rdata") ? s->name : ".rodata",
-               *k = s->kind;
+               *k = s->name + s->kind;
     if (!strcmp(n, ".text") || !strcmp(n, ".data"))
         fprintf(g->out, "\t%s\n", n);
     else if (!strcmp(n, ".rodata") || !strcmp(n, ".sdata") ||
@@ -1713,7 +1714,6 @@ static int add_debug_sect(struct gctx* g, const char* name, struct ebuf* b) {
     struct gsec* s = &g->sects[g->nsects];
     memset(s, 0, sizeof *s);
     snprintf(s->name, sizeof s->name, "%s", name);
-    s->kind = s->name;
     s->debug = true;
     s->data = b->p;
     s->len = s->cap = b->n;
@@ -2077,7 +2077,7 @@ static void write_elf(struct gctx* g) {
         uint32_t type, flags = 0, link = 0, info = 0, align = 4, entsize = 0;
         if (i <= ns) {
             const struct gsec* sec = &g->sects[i - 1];
-            const char* k = sec->kind;
+            const char* k = sec->name + sec->kind;
             type = sec->nobits ? SHT_NOBITS : SHT_PROGBITS;
             flags =
                 sec->debug ? 0
