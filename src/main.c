@@ -107,8 +107,14 @@ static void init(struct aspsx* a) {
 
     /* paragraphs; the 32-bit versions always get the default, the largest */
     const char* size = a->v->counter_ids ? NULL : getenv("ASPSX_HEAP_SIZE");
-    heap_init(&a->heap, base ? (uint16_t)strtoul(base, NULL, 16) : HEAP_BASE,
-              size ? (uint16_t)strtoul(size, NULL, 16) : HEAP_SIZE);
+    uint16_t seg = base ? (uint16_t)strtoul(base, NULL, 16) : HEAP_BASE;
+    /* --large-heap: the same start, up to the last segment; allocations
+     * that fit the default heap keep their addresses */
+    heap_init(&a->heap, seg,
+              a->large_heap ? (uint16_t)(0xFFFF - seg)
+              : size        ? (uint16_t)strtoul(size, NULL, 16)
+                            : HEAP_SIZE);
+    a->dgroup_dirty = true;
     mem_alloc_bytes(a, 0x100); /* asm: D_15C4 */
     a->max_errors = 64;
     a->tmp_line = 1;
@@ -212,7 +218,9 @@ int main(int argc, char** argv) {
      * the command tail is built: --as=<ver> (else ASPSX_VERSION), --lf (or
      * ASPSX_LF=1: lone LF reads as CRLF), --gas (GNU as source instead of
      * the object; implies --lf), --gas-bss-commons (--gas, with each common
-     * defined in its section as PSYLINK places it) */
+     * defined in its section as PSYLINK places it), --large-heap (the heap
+     * runs on to the last segment instead of ending with conventional
+     * memory) */
     const char* ver = getenv("ASPSX_VERSION");
     const char* lf = getenv("ASPSX_LF");
     a->lf = lf && strcmp(lf, "1") == 0;
@@ -225,6 +233,8 @@ int main(int argc, char** argv) {
             a->gas.on = a->lf = true;
         else if (strcmp(argv[k], "--gas-bss-commons") == 0)
             a->gas.on = a->lf = a->gas.bss_commons = true;
+        else if (strcmp(argv[k], "--large-heap") == 0)
+            a->large_heap = true;
         else
             continue;
         memmove(argv + k, argv + k + 1, (size_t)(argc - k) * sizeof *argv);
@@ -735,5 +745,6 @@ static int parse_cmdline(struct aspsx* a, int argc, char** argv) {
     if (!a->v->counter_ids) /* 2.x: known once the source is opened */
         a->file_names[0] = a->src_name;
     a->nfiles = 1;
+    a->dgroup_dirty = true;
     return 0;
 }

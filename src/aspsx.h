@@ -384,6 +384,7 @@ struct aspsx {
     bool quiet, debug, warn;
     bool lf; /* --lf / ASPSX_LF=1: a lone LF reads as CRLF (not in the original)
               */
+    bool large_heap; /* --large-heap (not in the original) */
     bool at_avail, opt_macro, opt_reorder, opt_volatile;
     uint16_t gp_size;
     /* source name (D_16C0, 256 bytes), object name (tmp_name_buf), include
@@ -425,8 +426,12 @@ struct aspsx {
     char line_buf[DM_SIZE];        /* a line can run to the end of dmem */
     char cmd_tail[0x4000 + 0x100]; /* the joined arguments */
     uint8_t dmem[DM_SIZE + 1];     /* src_buf ... (see struct source) */
-    size_t line_ptr;               /* next byte in dmem (asm: line_ptr) */
-    uint16_t* file_seg;            /* asm: file_names */
+    /* the file name and hash tables and num_buf as dgroup_tables puts them
+     * in dmem, rebuilt when a file or a hash chain's first symbol is added */
+    uint8_t dgroup_img[DM_MSG + 1 - DM_FILE_NAMES];
+    bool dgroup_dirty;
+    size_t line_ptr;    /* next byte in dmem (asm: line_ptr) */
+    uint16_t* file_seg; /* asm: file_names */
     unsigned files_cap;
     const char* line_start; /* the statement in the source (asm: D_15BC) */
     uint8_t xlat[256];      /* read_line's character table */

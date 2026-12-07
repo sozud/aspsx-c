@@ -42,6 +42,8 @@ struct symbol* sym_find_add(struct aspsx* a, const char** p) {
     s->len8 = (uint8_t)len;
     s->len = (uint16_t)len;
     memcpy(s->name, name, len);
+    if (link == &a->hash[h]) /* the chain's head, in the DGROUP hash table */
+        a->dgroup_dirty = true;
     *link = s;
     return s;
 }

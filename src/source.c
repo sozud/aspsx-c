@@ -149,21 +149,28 @@ static void refill_source(struct aspsx* a) {
 }
 
 /* The memory after src_buf as the original has it while reading a line:
- * the value stack is already there; the tables follow it. */
+ * the value stack is already there; the tables follow it. They are copied
+ * in for every line, as an expression can run the value stack over them. */
 static void dgroup_tables(struct aspsx* a) {
-    for (unsigned i = 0; i < 0x200; i++) {
-        uint16_t v = i < a->nfiles ? a->file_seg[i] : 0;
-        a->dmem[DM_FILE_NAMES + 2 * i] = (uint8_t)v;
-        a->dmem[DM_FILE_NAMES + 2 * i + 1] = (uint8_t)(v >> 8);
+    uint8_t* img = a->dgroup_img;
+
+    if (a->dgroup_dirty) {
+        for (unsigned i = 0; i < 0x200; i++) {
+            uint16_t v = i < a->nfiles ? a->file_seg[i] : 0;
+            img[2 * i] = (uint8_t)v;
+            img[2 * i + 1] = (uint8_t)(v >> 8);
+        }
+        for (unsigned h = 0; h < 256; h++) {
+            uint16_t v = a->hash[h] ? a->hash[h]->seg : 0;
+            img[DM_HASH - DM_FILE_NAMES + 2 * h] = (uint8_t)v;
+            img[DM_HASH - DM_FILE_NAMES + 2 * h + 1] = (uint8_t)(v >> 8);
+        }
+        memset(img + DM_HASH + 0x200 - DM_FILE_NAMES, 0,
+               DM_MSG - (DM_HASH + 0x200)); /* num_buf */
+        img[DM_MSG - DM_FILE_NAMES] = '\r';
+        a->dgroup_dirty = false;
     }
-    for (unsigned h = 0; h < 256; h++) {
-        uint16_t v = a->hash[h] ? a->hash[h]->seg : 0;
-        a->dmem[DM_HASH + 2 * h] = (uint8_t)v;
-        a->dmem[DM_HASH + 2 * h + 1] = (uint8_t)(v >> 8);
-    }
-    memset(
-        a->dmem + DM_HASH + 0x200, 0, DM_MSG - (DM_HASH + 0x200)); /* num_buf */
-    a->dmem[DM_MSG] = '\r';
+    memcpy(a->dmem + DM_FILE_NAMES, img, sizeof a->dgroup_img);
 }
 
 /* asm: open_source / file_open + file_read */
@@ -471,6 +478,7 @@ void dir_include(struct aspsx* a, struct cursor* k) {
     unsigned no = a->nfiles++;
     a->file_names[no] = name;
     a->file_seg[no] = name_seg;
+    a->dgroup_dirty = true;
     a->src->line_no = a->line_no;
     if (open_source(a, no))
         a->src->line_seg = line_seg;

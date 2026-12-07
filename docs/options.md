@@ -39,6 +39,11 @@ original's option parser sees it, in any position.
   original ("Illegal character"). Also `ASPSX_LF=1`.
 * `--gas`: write GNU as source to the `-o` file instead of the object
   (implies `--lf`). See [gas-and-lf.md](gas-and-lf.md).
+* `--large-heap`: the heap keeps its start but runs on to the last segment
+  (FFFFh) instead of ending with conventional memory: 832 KB instead of
+  448 KB with the default start. Only a run that would otherwise stop with "Out of memory" can
+  change. For sources with much more `.def` debug information than the
+  originals handled, such as cc1 `-gcoff` output with large headers.
 
 ## Original options
 
