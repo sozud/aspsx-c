@@ -39,6 +39,10 @@ original's option parser sees it, in any position.
   original ("Illegal character"). Also `ASPSX_LF=1`.
 * `--gas`: write GNU as source to the `-o` file instead of the object
   (implies `--lf`). See [gas-and-lf.md](gas-and-lf.md).
+* With `--gas` two original limits are lifted: the source file name is
+  opened as a host path first (an absolute Unix path works; records keep
+  the DOS form), and 2.x takes `.loc` with any number a `.file` declared,
+  as 2.67 does.
 * `--large-heap`: the heap keeps its start but runs on to the last segment
   (FFFFh) instead of ending with conventional memory: 832 KB instead of
   448 KB with the default start. Only a run that would otherwise stop with "Out of memory" can

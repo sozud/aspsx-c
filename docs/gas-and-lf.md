@@ -32,7 +32,8 @@ lines are copied to the output unchanged, at their place in the section,
 instead of being assembled:
 
 * cc1's `#APP` ... `#NO_APP` blocks (inline asm) that ASPSX cannot
-  assemble: those with `.include`, `.set push` / `.set pop`, `.balign`,
+  assemble: those with `.include`, `.set push` / `.set pop`, a symbol
+  assignment (`.set name, value`), `.balign`,
   splat's `glabel` / `jlabel` / `dlabel`, or a register name ASPSX does not
   define (`$zero`, `$t0`, ...);
 * lines ending in `# maspsx-keep`;

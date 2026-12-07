@@ -1,0 +1,12 @@
+# GNU as source from aspsx --gas (in.s)
+	.set	noreorder
+	.set	noat
+	.globl	f
+	.text
+	.balign	4
+	.align	0
+f:
+	.word	0x03E00008
+	.word	0x00000000
+	.globl	f_alias
+	.set	f_alias, f

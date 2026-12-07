@@ -1,0 +1,20 @@
+# GNU as source from aspsx --gas (in.s)
+	.set	noreorder
+	.set	noat
+	.globl	f
+	.globl	g
+	.type	f, @function
+	.type	g, @function
+	.text
+	.balign	4
+	.align	0
+f:
+	.word	0x03E00008
+	.word	0x00000000
+g:
+.L_aspsx_fe0:
+	.word	0x03E00008
+	.word	0x00000000
+.L_aspsx_fe1:
+	.size	f, .L_aspsx_fe0 - f
+	.size	g, .L_aspsx_fe1 - g

@@ -666,6 +666,15 @@ static void dir_loc(struct aspsx* a, struct cursor* k) {
         if (!f)
             asm_error(a, M_ILLEGAL_FILE_NUMBER);
         a->dbg_file = f->id;
+    } else if (a->v->counter_ids && a->gas.on) {
+        /* --gas (not in the original): any number a .file declared, as in
+         * 2.67; the line records name that file */
+        const struct file_rec* f = a->file_list;
+        while (f && f->num != file)
+            f = f->next;
+        if (!f)
+            asm_error(a, M_ILLEGAL_FILE_NUMBER);
+        file = f->id;
     } else if (a->v->counter_ids && file != 1) { /* 2.x: one file only */
         asm_error(a, M_ILLEGAL_FILE_NUMBER);
     }

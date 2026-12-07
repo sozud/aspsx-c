@@ -175,12 +175,16 @@ static void dgroup_tables(struct aspsx* a) {
 
 /* asm: open_source / file_open + file_read */
 bool open_source(struct aspsx* a, unsigned file_no) {
+    /* --gas (not in the original): the name as given is a host path, so an
+     * absolute one opens; the records keep the DOS form */
+    FILE* f = a->gas.on ? open_dos(a->file_names[file_no]) : NULL;
     if (a->v->full_names) { /* 2.x: the name becomes its full path */
         char* full = xrealloc(NULL, 0x60 + LINE_MAX);
         full_path(a->file_names[file_no], full, a->v);
         a->file_names[file_no] = full;
     }
-    FILE* f = open_dos(a->file_names[file_no]);
+    if (!f)
+        f = open_dos(a->file_names[file_no]);
     if (!f) { /* asm: file_open */
         a->err_arg[0].s = a->file_names[file_no];
         report_error(a, M_COULD_NOT_OPEN_FILE);

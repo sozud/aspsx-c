@@ -112,6 +112,10 @@ static bool app_block_gnu(struct aspsx* a, const char* s) {
             word_then(b, n, ".balign", "") || word_then(b, n, "glabel", "") ||
             word_then(b, n, "jlabel", "") || word_then(b, n, "dlabel", ""))
             return true;
+        /* .set name, value: a GNU symbol assignment (ASPSX's .set takes no
+         * comma) */
+        if (word_then(b, n, ".set", "") && memchr(b, ',', n))
+            return true;
         for (const char* q = b; q < e; q++) {
             if (*q != '$')
                 continue;
@@ -176,7 +180,8 @@ bool gas_source_line(struct aspsx* a, const char* s, size_t n) {
     const char* b = s;
     size_t m = n;
 
-    if (n && s[0] == 0x1A)
+    /* the end of file, also inside an #APP block that cc1 left open */
+    if (s[0] == 0x1A)
         return false;
     while (m && blank(*b))
         b++, m--;
