@@ -1322,7 +1322,8 @@ static void write_commons(struct gctx* g, bool* started) {
     for (uint32_t i = 0; i < a->gas.ncomm; i++) {
         const struct gsym* y = NULL;
         for (int j = 0; j < g->nsyms && !y; j++)
-            if (g->syms[j].kind == 'c' && !strcmp(g->syms[j].name, a->gas.comm[i]))
+            if (g->syms[j].kind == 'c' &&
+                !strcmp(g->syms[j].name, a->gas.comm[i]))
                 y = &g->syms[j];
         if (!y)
             fail(g, ".comm %s: no common in the object", a->gas.comm[i]);
