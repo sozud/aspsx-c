@@ -369,6 +369,10 @@ struct gas_pass {
     uint16_t* sect; /* .balign: LNK id of its section (0: plain text) */
     uint32_t ntext, cap;
     bool any; /* pass-through text so far */
+    /* --gas-bss-commons: the .comm names, in the order of the source */
+    bool bss_commons;
+    char** comm;
+    uint32_t ncomm, capcomm;
 };
 
 struct aspsx {
@@ -660,6 +664,7 @@ bool read_line(struct aspsx* a);
 enum { GAS_TMP_TEXT = 0xEA, GAS_LNK_TEXT = 0x7E }; /* pass-through records */
 bool gas_source_line(struct aspsx* a, const char* s, size_t n);
 void gas_align(struct aspsx* a, uint32_t step, uint32_t pad);
+void gas_comm(struct aspsx* a, const struct symbol* s);
 bool gas_write(struct aspsx* a);
 
 /* symbol.c */

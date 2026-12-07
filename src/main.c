@@ -211,7 +211,8 @@ int main(int argc, char** argv) {
     /* Options of the C program (the original rejects "--"), removed before
      * the command tail is built: --as=<ver> (else ASPSX_VERSION), --lf (or
      * ASPSX_LF=1: lone LF reads as CRLF), --gas (GNU as source instead of
-     * the object; implies --lf) */
+     * the object; implies --lf), --gas-bss-commons (--gas, with each common
+     * defined in its section as PSYLINK places it) */
     const char* ver = getenv("ASPSX_VERSION");
     const char* lf = getenv("ASPSX_LF");
     a->lf = lf && strcmp(lf, "1") == 0;
@@ -222,6 +223,8 @@ int main(int argc, char** argv) {
             a->lf = true;
         else if (strcmp(argv[k], "--gas") == 0)
             a->gas.on = a->lf = true;
+        else if (strcmp(argv[k], "--gas-bss-commons") == 0)
+            a->gas.on = a->lf = a->gas.bss_commons = true;
         else
             continue;
         memmove(argv + k, argv + k + 1, (size_t)(argc - k) * sizeof *argv);

@@ -316,6 +316,8 @@ static void dir_comm(struct aspsx* a, struct cursor* k) {
     s->value = n;
     s->data_sect = n <= a->gp_size ? a->sect_sbss : a->sect_bss; /* 2.x */
     new_id(a, s);
+    if (a->gas.bss_commons)
+        gas_comm(a, s);
 }
 
 /* asm: dir_lcomm: .lcomm name,size: space in .sbss (up to the -G size) or

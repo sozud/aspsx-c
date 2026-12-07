@@ -1291,6 +1291,54 @@ static bool label_symbol(const struct symbol* y) {
            ((y->flags & SYM_GLOBL) || emitted_name(y->name));
 }
 
+/* --gas-bss-commons: the name of a .comm, once, in the order of the source */
+void gas_comm(struct aspsx* a, const struct symbol* s) {
+    for (uint32_t i = 0; i < a->gas.ncomm; i++)
+        if (!strcmp(a->gas.comm[i], s->name))
+            return;
+    if (a->gas.ncomm == a->gas.capcomm) {
+        a->gas.capcomm = a->gas.capcomm ? 2 * a->gas.capcomm : 16;
+        a->gas.comm =
+            xrealloc(a->gas.comm, a->gas.capcomm * sizeof *a->gas.comm);
+    }
+    char* n = xrealloc(NULL, strlen(s->name) + 1);
+    strcpy(n, s->name);
+    a->gas.comm[a->gas.ncomm++] = n;
+}
+
+/* --gas-bss-commons: each common is defined at the end of its section (after
+ * the module's own data, as PSYLINK puts the commons in the module that
+ * declares them), aligned by its size to 1, 2, 4 or 8 bytes as PSYLINK does,
+ * in the order of the .comm directives. */
+static void write_commons(struct gctx* g, bool* started) {
+    struct aspsx* a = g->a;
+    for (int j = 0; j < g->nsyms; j++) {
+        uint32_t i = 0;
+        while (i < a->gas.ncomm && strcmp(a->gas.comm[i], g->syms[j].name))
+            i++;
+        if (g->syms[j].kind == 'c' && i == a->gas.ncomm)
+            fail(g, "common %s: no .comm for it", g->syms[j].name);
+    }
+    for (uint32_t i = 0; i < a->gas.ncomm; i++) {
+        const struct gsym* y = NULL;
+        for (int j = 0; j < g->nsyms && !y; j++)
+            if (g->syms[j].kind == 'c' && !strcmp(g->syms[j].name, a->gas.comm[i]))
+                y = &g->syms[j];
+        if (!y)
+            fail(g, ".comm %s: no common in the object", a->gas.comm[i]);
+        int s = sect_index(g, y->sect);
+        if (s < 0)
+            fail(g, "common %s: unknown section id %u", y->name, y->sect);
+        sect_directive(g, &g->sects[s], !started[s]);
+        started[s] = true;
+        unsigned al = 1;
+        while (al < 8 && 2 * al <= y->val)
+            al <<= 1;
+        fprintf(g->out, "\t.globl\t%s\n\t.balign\t%u\n%s:\n\t.space\t%u\n",
+                y->name, al, y->name, (unsigned)y->val);
+    }
+}
+
 static void write_source(struct gctx* g) {
     struct aspsx* a = g->a;
     FILE* o = g->out;
@@ -1310,7 +1358,8 @@ static void write_source(struct gctx* g) {
             fprintf(o, "\t.globl\t%s\n", y->name);
             if (!y->sect)
                 fprintf(o, "\t%s = 0x%X\n", y->name, (unsigned)y->val);
-        } else if (y->kind == 'c') { /* lnk2elf's alignment */
+        } else if (y->kind == 'c' && !a->gas.bss_commons) {
+            /* lnk2elf's alignment */
             uint32_t al = 1;
             while (al < y->val && al < 16)
                 al <<= 1;
@@ -1453,6 +1502,8 @@ static void write_source(struct gctx* g) {
         }
         write_data(g, s, pos, c->end);
     }
+    if (a->gas.bss_commons)
+        write_commons(g, started);
     for (size_t i = 0; i < nf; i++)
         fprintf(o, "\t.size\t%s, .L_aspsx_fe%zu - %s\n", funcs[i]->name, i,
                 funcs[i]->name);
