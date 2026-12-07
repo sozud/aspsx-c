@@ -239,9 +239,29 @@ struct gsec {
     char name[260];
     const char* kind; /* the name without a -s group prefix */
     bool nobits;
+    bool debug; /* a DWARF section: not loaded */
     uint8_t* data;
     size_t len, cap;
     size_t base; /* patch offsets count from here */
+};
+
+/* -g debug records (2.x), for DWARF in ELF output */
+struct gfile {
+    uint16_t id;
+    char name[256];
+};
+
+struct gline {
+    int sect;
+    uint32_t off, line;
+    uint16_t file;
+};
+
+struct gfunc {
+    int sect;
+    uint32_t start, end, line, frame_size;
+    uint16_t file, frame_reg;
+    char name[256];
 };
 
 struct gsym {
@@ -330,6 +350,12 @@ struct gctx {
     struct enode nodes[MAX_NODES];
     int nnodes;
     FILE* out;
+    struct gfile* files;
+    struct gline* lines;
+    struct gfunc* funcs;
+    size_t nfiles, nlines, nfuncs, capfile, capline, capfunc;
+    uint32_t dl_line; /* line state of the line records */
+    uint16_t dl_file;
 };
 
 static _Noreturn void fail(struct gctx* g, const char* fmt, ...) {
@@ -591,6 +617,8 @@ static size_t debug_len(struct gctx* g, size_t p, uint8_t t) {
         return 10;
     case 0x4A:
         return 28 + 1 + (size_t)rd16(g, p + 28) % 256;
+    case 0x56:
+        return 36 + 1 + (size_t)rd16(g, p + 36) % 256;
     case 0x52:
         return 14 + 1 + (size_t)rd16(g, p + 14) % 256;
     case 0x54: {
@@ -607,6 +635,55 @@ static void new_chunk(struct gctx* g, size_t* cap, int sect, uint32_t start,
                       uint32_t text, uint32_t marks) {
     g->chunks = grow(g->chunks, g->nchunks, cap, sizeof *g->chunks);
     g->chunks[g->nchunks++] = (struct chunk){sect, start, start, text, marks};
+}
+
+/* Line and function records, kept for DWARF; blocks and .def records are
+ * skipped. A line record's offset counts from the code record before it,
+ * as a patch's does (2.56; 2.77 counts from after a flush). */
+static void debug_record(struct gctx* g, uint8_t t, size_t p, int cur) {
+    switch (t) {
+    case 0x32:
+    case 0x34:
+    case 0x36:
+    case 0x38:
+    case 0x3A: {
+        if (t == 0x32)
+            g->dl_line++;
+        else if (t == 0x34)
+            g->dl_line += g->b[p + 2];
+        else if (t == 0x36)
+            g->dl_line += rd16(g, p + 2);
+        else
+            g->dl_line = rd32(g, p + 2);
+        if (t == 0x3A)
+            g->dl_file = rd16(g, p + 6);
+        if (cur < 0)
+            return;
+        g->lines = grow(g->lines, g->nlines, &g->capline, sizeof *g->lines);
+        g->lines[g->nlines++] =
+            (struct gline){cur, (uint32_t)(g->sects[cur].base + rd16(g, p)),
+                           g->dl_line, g->dl_file};
+        return;
+    }
+    case 0x4A:
+    case 0x56: {
+        g->funcs = grow(g->funcs, g->nfuncs, &g->capfunc, sizeof *g->funcs);
+        struct gfunc* f = &g->funcs[g->nfuncs++];
+        memset(f, 0, sizeof *f);
+        f->sect = sect_index(g, rd16(g, p));
+        f->start = f->end = rd32(g, p + 2);
+        f->file = rd16(g, p + 6);
+        f->line = rd32(g, p + 8);
+        f->frame_reg = rd16(g, p + 12);
+        f->frame_size = rd32(g, p + 14);
+        pstr(g, p + (t == 0x4A ? 28 : 36), f->name);
+        return;
+    }
+    case 0x4C:
+        if (g->nfuncs)
+            g->funcs[g->nfuncs - 1].end = rd32(g, p + 2);
+        return;
+    }
 }
 
 static void read_object(struct gctx* g) {
@@ -738,8 +815,10 @@ static void read_object(struct gctx* g) {
             p = pstr(g, p + 3, groups[ngroups++].name);
             break;
         case 0x1C: {
-            char name[256];
-            p = pstr(g, p + 2, name);
+            g->files = grow(g->files, g->nfiles, &g->capfile, sizeof *g->files);
+            struct gfile* f = &g->files[g->nfiles++];
+            f->id = rd16(g, p);
+            p = pstr(g, p + 2, f->name);
             break;
         }
         case 0x2E:
@@ -768,9 +847,10 @@ static void read_object(struct gctx* g) {
                     g, &capchunk, cur, (uint32_t)g->sects[cur].len, 0, marks);
             break;
         default: {
-            size_t n = debug_len(g, p, t); /* debug information: skipped */
+            size_t n = debug_len(g, p, t);
             if (!n)
                 fail(g, "unknown record type %02Xh at file offset %#zx", t, at);
+            debug_record(g, t, p, cur);
             p += n;
             break;
         }
@@ -1600,6 +1680,223 @@ static void esym(struct ebuf* b, uint32_t name, uint32_t value, uint32_t size,
     eput16(b, shndx);
 }
 
+static void euleb(struct ebuf* b, uint32_t v) {
+    do {
+        uint8_t c = v & 0x7F;
+        v >>= 7;
+        if (v)
+            c |= 0x80;
+        eput(b, &c, 1);
+    } while (v);
+}
+
+static void esleb(struct ebuf* b, int32_t v) {
+    for (;;) {
+        uint8_t c = v & 0x7F;
+        v >>= 7; /* arithmetic */
+        bool done = (v == 0 && !(c & 0x40)) || (v == -1 && (c & 0x40));
+        if (!done)
+            c |= 0x80;
+        eput(b, &c, 1);
+        if (done)
+            return;
+    }
+}
+
+static void ebyte(struct ebuf* b, uint8_t v) { eput(b, &v, 1); }
+
+/* a new section of the object holding `b`, not loaded */
+static int add_debug_sect(struct gctx* g, const char* name, struct ebuf* b) {
+    g->sects = xrealloc(g->sects, ((size_t)g->nsects + 1) * sizeof *g->sects);
+    g->rel = xrealloc(g->rel, ((size_t)g->nsects + 1) * sizeof *g->rel);
+    g->nrel = xrealloc(g->nrel, ((size_t)g->nsects + 1) * sizeof *g->nrel);
+    struct gsec* s = &g->sects[g->nsects];
+    memset(s, 0, sizeof *s);
+    snprintf(s->name, sizeof s->name, "%s", name);
+    s->kind = s->name;
+    s->debug = true;
+    s->data = b->p;
+    s->len = s->cap = b->n;
+    g->rel[g->nsects] = NULL;
+    g->nrel[g->nsects] = 0;
+    return g->nsects++;
+}
+
+struct drel { /* a 32-bit field of a debug section and its target */
+    uint32_t off;
+    int target; /* a section index */
+};
+
+static void add_relocs(struct gctx* g, int s, const struct drel* r, size_t n) {
+    g->rel[s] = xrealloc(g->rel[s], (n ? n : 1) * sizeof *g->rel[s]);
+    for (size_t i = 0; i < n; i++)
+        g->rel[s][i] =
+            (struct reloc){R_32, r[i].off, {true, r[i].target}, 0, -1, -1};
+    g->nrel[s] = n;
+}
+
+static void drel_add(
+    struct drel** r, size_t* n, size_t* cap, uint32_t off, int target) {
+    *r = grow(*r, *n, cap, sizeof **r);
+    (*r)[(*n)++] = (struct drel){off, target};
+}
+
+/* a file record's name as the .file directive wrote it, else as recorded */
+static const char* file_name(const struct gctx* g, const struct gfile* f) {
+    for (const struct file_rec* r = g->a->file_list; r; r = r->next)
+        if (r->id == f->id && r->given)
+            return r->given;
+    return f->name;
+}
+
+static uint32_t file_index(const struct gctx* g, uint16_t id) {
+    for (size_t i = 0; i < g->nfiles; i++)
+        if (g->files[i].id == id)
+            return (uint32_t)i + 1;
+    return 1;
+}
+
+/* DWARF 2 from the -g line and function records: a compile unit with a
+ * subprogram per function, and a line program per code section. Addresses
+ * are relocated against their section, the fields holding the offsets. */
+static int by_id(const void* x, const void* y) {
+    const struct gfile *a = x, *b = y;
+    return (a->id > b->id) - (a->id < b->id);
+}
+
+static void add_dwarf(struct gctx* g) {
+    if (!g->nlines && !g->nfuncs)
+        return;
+    /* the records come last file first: in .file order, the source first */
+    qsort(g->files, g->nfiles, sizeof *g->files, by_id);
+    int ncode = g->nsects;
+    struct ebuf line = {0}, info = {0}, abbrev = {0};
+    struct drel *lrel = NULL, *irel = NULL;
+    size_t nl = 0, capl = 0, ni = 0, capi = 0;
+
+    /* .debug_line */
+    eput(&line, NULL, 4); /* unit_length */
+    eput16(&line, 2);
+    size_t hl = eput(&line, NULL, 4); /* header_length */
+    static const uint8_t hdr[] = {
+        1, 1, (uint8_t)-5, 14, 10, 0, 1, 1, 1, 1, 0, 0, 0, 1};
+    eput(&line, hdr, sizeof hdr);
+    ebyte(&line, 0); /* no include directories */
+    for (size_t i = 0; i < g->nfiles; i++) {
+        estr(&line, file_name(g, &g->files[i]));
+        ebyte(&line, 0);
+        ebyte(&line, 0);
+        ebyte(&line, 0);
+    }
+    if (!g->nfiles)
+        estr(&line, g->a->src_name), ebyte(&line, 0), ebyte(&line, 0),
+            ebyte(&line, 0);
+    ebyte(&line, 0);
+    put32le(line.p + hl, (uint32_t)(line.n - hl - 4));
+    for (int s = 0; s < ncode; s++) {
+        uint32_t addr = 0, ln = 1, file = 1, end = 0;
+        bool open = false;
+        for (size_t i = 0; i < g->nfuncs; i++)
+            if (g->funcs[i].sect == s && g->funcs[i].end > end)
+                end = g->funcs[i].end;
+        for (size_t i = 0; i < g->nlines; i++) {
+            const struct gline* r = &g->lines[i];
+            if (r->sect != s)
+                continue;
+            if (open && r->off < addr) { /* out of order: a new sequence */
+                ebyte(&line, 0), ebyte(&line, 1), ebyte(&line, 1);
+                open = false;
+            }
+            if (!open) {
+                ebyte(&line, 0), ebyte(&line, 5), ebyte(&line, 2);
+                drel_add(&lrel, &nl, &capl, (uint32_t)line.n, s);
+                eput32(&line, r->off);
+                addr = r->off, ln = 1, file = 1, open = true;
+            }
+            uint32_t f = file_index(g, r->file);
+            if (f != file)
+                ebyte(&line, 4), euleb(&line, f), file = f;
+            if (r->off != addr)
+                ebyte(&line, 2), euleb(&line, r->off - addr), addr = r->off;
+            if (r->line != ln)
+                ebyte(&line, 3), esleb(&line, (int32_t)(r->line - ln)),
+                    ln = r->line;
+            ebyte(&line, 1); /* copy */
+            if (addr + 4 > end)
+                end = addr + 4;
+        }
+        if (open) {
+            if (end > addr)
+                ebyte(&line, 2), euleb(&line, end - addr);
+            ebyte(&line, 0), ebyte(&line, 1), ebyte(&line, 1);
+        }
+    }
+    put32le(line.p, (uint32_t)(line.n - 4));
+
+    /* .debug_abbrev: 1 compile unit, 2 subprogram */
+    static const uint8_t abbrevs[] = {
+        1,    0x11, 1,             /* compile_unit, children */
+        0x03, 0x08, 0x25, 0x08,    /* name, producer: string */
+        0x13, 0x0B, 0x10, 0x06,    /* language: data1, stmt_list: data4 */
+        0,    0,    2,    0x2E, 0, /* subprogram, no children */
+        0x03, 0x08, 0x3F, 0x0C,    /* name: string, external: flag */
+        0x3A, 0x0F, 0x3B, 0x0F,    /* decl_file, decl_line: udata */
+        0x11, 0x01, 0x12, 0x01,    /* low_pc, high_pc: addr */
+        0x40, 0x0A,                /* frame_base: block1 */
+        0,    0,    0};
+    eput(&abbrev, abbrevs, sizeof abbrevs);
+
+    /* .debug_info */
+    eput(&info, NULL, 4);
+    eput16(&info, 2);
+    size_t abbrev_off = eput(&info, NULL, 4);
+    ebyte(&info, 4);
+    euleb(&info, 1);
+    estr(&info, g->nfiles ? file_name(g, &g->files[0]) : g->a->src_name);
+    char producer[64];
+    snprintf(producer, sizeof producer, "ASPSX %s (aspsx-c)", g->a->v->name);
+    estr(&info, producer);
+    ebyte(&info, 1); /* DW_LANG_C89 */
+    size_t stmt = eput(&info, NULL, 4);
+    for (size_t i = 0; i < g->nfuncs; i++) {
+        const struct gfunc* f = &g->funcs[i];
+        if (f->sect < 0)
+            continue;
+        bool global = false;
+        for (int j = 0; j < g->nsyms; j++)
+            global |=
+                g->syms[j].kind == 'd' && !strcmp(g->syms[j].name, f->name);
+        euleb(&info, 2);
+        estr(&info, f->name);
+        ebyte(&info, global);
+        euleb(&info, file_index(g, f->file));
+        euleb(&info, f->line);
+        drel_add(&irel, &ni, &capi, (uint32_t)info.n, f->sect);
+        eput32(&info, f->start);
+        drel_add(&irel, &ni, &capi, (uint32_t)info.n, f->sect);
+        eput32(&info, f->end);
+        /* DW_OP_bregN frame size: the frame register before the prologue */
+        struct ebuf fb = {0};
+        ebyte(&fb, (uint8_t)(0x70 + (f->frame_reg & 31)));
+        esleb(&fb, (int32_t)f->frame_size);
+        ebyte(&info, (uint8_t)fb.n);
+        eput(&info, fb.p, fb.n);
+        free(fb.p);
+    }
+    ebyte(&info, 0);
+    put32le(info.p, (uint32_t)(info.n - 4));
+
+    int sa = add_debug_sect(g, ".debug_abbrev", &abbrev);
+    int si = add_debug_sect(g, ".debug_info", &info);
+    int sl = add_debug_sect(g, ".debug_line", &line);
+    drel_add(&irel, &ni, &capi, (uint32_t)abbrev_off, sa);
+    drel_add(&irel, &ni, &capi, (uint32_t)stmt, sl);
+    add_relocs(g, si, irel, ni);
+    add_relocs(g, sl, lrel, nl);
+    free(irel);
+    free(lrel);
+}
+
 /* the size of the function at the label, 0 when none */
 static uint32_t func_size(struct gctx* g, const struct symbol* y, bool* is) {
     struct aspsx* a = g->a;
@@ -1783,7 +2080,8 @@ static void write_elf(struct gctx* g) {
             const char* k = sec->kind;
             type = sec->nobits ? SHT_NOBITS : SHT_PROGBITS;
             flags =
-                !strcmp(k, ".text") || !strncmp(k, ".text.", 6)
+                sec->debug ? 0
+                : !strcmp(k, ".text") || !strncmp(k, ".text.", 6)
                     ? SHF_ALLOC | SHF_EXECINSTR
                 : !strcmp(k, ".rdata") || !strcmp(k, ".rodata") ||
                         !strncmp(k, ".rodata.", 8) || !strncmp(k, ".rdata.", 7)
@@ -1791,6 +2089,8 @@ static void write_elf(struct gctx* g) {
                     : SHF_ALLOC | SHF_WRITE;
             if (gp_section(sec))
                 flags |= SHF_MIPS_GPREL;
+            if (sec->debug)
+                align = 1;
         } else if (i == symtab) {
             type = SHT_SYMTAB;
             link = (uint32_t)strtab;
@@ -1916,9 +2216,10 @@ bool gas_write(struct aspsx* a) {
         g->out = fopen(name, elf ? "wb" : "w");
         if (!g->out)
             fail(g, "cannot create %s", name);
-        if (elf)
+        if (elf) {
+            add_dwarf(g);
             write_elf(g);
-        else
+        } else
             write_source(g);
         if (fclose(g->out))
             fail(g, "cannot write %s", name);
@@ -1950,6 +2251,9 @@ bool gas_write(struct aspsx* a) {
     free(g->nrel);
     free(g->chunks);
     free(g->ev);
+    free(g->files);
+    free(g->lines);
+    free(g->funcs);
     free(buf);
     free(g);
     return ok;

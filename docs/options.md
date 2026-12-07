@@ -40,7 +40,8 @@ original's option parser sees it, in any position.
 * `--gas`: write GNU as source to the `-o` file instead of the object
   (implies `--lf`). See [gas-and-lf.md](gas-and-lf.md).
 * `--elf-with-gas-passthrough=<as>`: as `--gas`, but the `-o` file is an
-  ELF object (MIPS I, relocatable). When the source has pass-through text, its GNU
+  ELF object (MIPS I, relocatable), with DWARF line and function
+  information under `-g`. When the source has pass-through text, its GNU
   as source is written to `<object>.s` and `<as> <args> -o <object>
   <object>.s` makes the object; `--gas-arg=<arg>`, repeated, gives the
   arguments.

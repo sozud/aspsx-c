@@ -190,6 +190,7 @@ struct file_rec { /* .file (asm: 65h-byte block; 2.67: 40Bh) */
     uint16_t id;  /* 2.x: the LNK id */
     uint8_t len;
     char path[0x4400]; /* the original: 60h (2.67: 400h) bytes, then on */
+    char* given; /* the name as written, for DWARF (not in the original) */
 };
 
 /* version.c */

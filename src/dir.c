@@ -925,6 +925,8 @@ static void dir_file(struct aspsx* a, struct cursor* k) {
         full_path(name, f->path, a->v);
     }
     f->len = (uint8_t)strlen(f->path);
+    f->given = xrealloc(NULL, strlen(name) + 1);
+    strcpy(f->given, name);
 }
 
 /* .set */
