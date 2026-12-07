@@ -11,7 +11,9 @@ docs/testing.md). `check` compares a build against them. `--lf` also runs
 every case as an LF copy with --lf, which must give the same results.
 `--gas` assembles every error-free 2.x case with --gas (needs no golden:
 it must succeed). Cases in tests/cases/gas/ (2.34), gas256/ (2.56) and
-gas267/ (2.67) always run with --gas and their GNU as output is compared.
+gas267/ (2.67) always run with --gas and their GNU as output is compared;
+cases in elf256/ (2.56) run with --elf-with-gas-passthrough and have no
+pass-through text, so their ELF object is compared.
 
 A case is tests/cases/<group>/<name>.s (or .s.gz). Optional first lines:
 `# options: ...` (default -G0), `# args: ...` (the whole command line), `#
@@ -54,7 +56,7 @@ GROUPS = {
     '286': G267 + ['277', '279', '281', '286'],
 }
 SLOW = {'105': ['slow']}
-GAS = {'234': ['gas'], '256': ['gas256'], '267': ['gas267']}
+GAS = {'234': ['gas'], '256': ['gas256', 'elf256'], '267': ['gas267']}
 # cases the originals get wrong (docs/known-differences.md): division by
 # zero, 2.08 / 2.21 denormals, 2.56 - 2.86 crashes on debug directives
 # outside their block, on sgt with a symbol (to 2.77), on debug records
@@ -78,6 +80,11 @@ SKIP['286'] = SKIP['281'] + ['1x/lcomm-g.s']    # 2.86 accepts -g0
 WIN32 = ('256', '267', '277', '279', '281', '286')
 CWD_256 = 'Z:\\WORK'
 INI_VARS = ('SN_PATH', 'PSYQ_PATH')     # 2.77 on: removed unless a case sets them
+
+
+def gas_extra(group):
+    """the option a case group in GAS runs with"""
+    return ['--elf-with-gas-passthrough=as'] if group.startswith('elf') else ['--gas']
 
 
 def cases(ver, slow, gas=False):
@@ -156,7 +163,7 @@ def capture(prog, slow):
     n = 0
     for ver, gas in [(v, False) for v in GROUPS] + [(v, True) for v in GAS]:
         for g, name in cases(ver, slow, gas):
-            rc, out, obj = run(prog, ver, g, name, extra=['--gas'] if gas else ())
+            rc, out, obj = run(prog, ver, g, name, extra=gas_extra(g) if gas else ())
             prc, pout, pobj = golden_paths(ver, g, name)
             os.makedirs(os.path.dirname(prc), exist_ok=True)
             open(prc, 'w').write(f'{rc}\n')
@@ -192,7 +199,7 @@ def check(prog, slow, lf, gas, jobs):
         ver, g, name, as_lf = item
         try:
             got = run(prog, ver, g, name, lf=as_lf,
-                      extra=['--gas'] if g in GAS.get(ver, []) else ())
+                      extra=gas_extra(g) if g in GAS.get(ver, []) else ())
             want = expected(ver, g, name)
         except Exception as e:      # missing golden, timeout, ...
             return item, str(e)

@@ -369,6 +369,13 @@ struct gas_pass {
     uint16_t* sect; /* .balign: LNK id of its section (0: plain text) */
     uint32_t ntext, cap;
     bool any; /* pass-through text so far */
+    /* --elf-with-gas-passthrough=<as>: an ELF object when there is none,
+     * else GNU as source that the program assembles, with --gas-arg
+     * arguments */
+    bool elf;
+    const char* as_prog;
+    const char** as_args;
+    int nas_args;
     /* --gas-bss-commons: the .comm names, in the order of the source */
     bool bss_commons;
     char** comm;

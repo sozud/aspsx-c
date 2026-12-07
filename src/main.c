@@ -220,7 +220,8 @@ int main(int argc, char** argv) {
      * the object; implies --lf), --gas-bss-commons (--gas, with each common
      * defined in its section as PSYLINK places it), --large-heap (the heap
      * runs on to the last segment instead of ending with conventional
-     * memory) */
+     * memory), --elf-with-gas-passthrough=<as> and --gas-arg=<arg> (an
+     * ELF object; GNU as runs on the files that need pass-through) */
     const char* ver = getenv("ASPSX_VERSION");
     const char* lf = getenv("ASPSX_LF");
     a->lf = lf && strcmp(lf, "1") == 0;
@@ -233,7 +234,15 @@ int main(int argc, char** argv) {
             a->gas.on = a->lf = true;
         else if (strcmp(argv[k], "--gas-bss-commons") == 0)
             a->gas.on = a->lf = a->gas.bss_commons = true;
-        else if (strcmp(argv[k], "--large-heap") == 0)
+        else if (strncmp(argv[k], "--elf-with-gas-passthrough=", 27) == 0) {
+            a->gas.on = a->lf = a->gas.elf = true;
+            a->gas.as_prog = argv[k] + 27;
+        } else if (strncmp(argv[k], "--gas-arg=", 10) == 0) {
+            a->gas.as_args = xrealloc(
+                a->gas.as_args,
+                (size_t)(a->gas.nas_args + 1) * sizeof *a->gas.as_args);
+            a->gas.as_args[a->gas.nas_args++] = argv[k] + 10;
+        } else if (strcmp(argv[k], "--large-heap") == 0)
             a->large_heap = true;
         else
             continue;

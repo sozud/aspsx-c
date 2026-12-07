@@ -17,6 +17,13 @@
 #include <stdarg.h>
 #include <stdlib.h>
 #include <string.h>
+#ifdef _WIN32
+#include <process.h>
+#else
+#include <spawn.h>
+#include <sys/wait.h>
+extern char** environ;
+#endif
 
 #include "aspsx.h"
 
@@ -1519,10 +1526,359 @@ static void write_source(struct gctx* g) {
     free(marks_of);
 }
 
+/* --elf-with-gas-passthrough: with no pass-through text, the ELF
+ * relocatable file GNU as makes from write_source's output, written
+ * directly. The fields already hold their addends (REL) and the relocations
+ * are in lnk2elf's order, so targets in the file are relocated against
+ * their section's symbol. */
+
+enum {
+    SHT_PROGBITS = 1,
+    SHT_SYMTAB = 2,
+    SHT_STRTAB = 3,
+    SHT_NOBITS = 8,
+    SHT_REL = 9,
+    SHF_WRITE = 1,
+    SHF_ALLOC = 2,
+    SHF_EXECINSTR = 4,
+    SHF_INFO_LINK = 0x40,
+    SHF_MIPS_GPREL = 0x10000000,
+    STB_LOCAL = 0,
+    STB_GLOBAL = 1,
+    STT_NOTYPE = 0,
+    STT_OBJECT = 1,
+    STT_FUNC = 2,
+    STT_SECTION = 3,
+    SHN_ABS = 0xFFF1,
+    SHN_COMMON = 0xFFF2
+};
+
+struct ebuf {
+    uint8_t* p;
+    size_t n, cap;
+};
+
+static size_t eput(struct ebuf* b, const void* d, size_t n) {
+    size_t at = b->n;
+    if (b->n + n > b->cap) {
+        b->cap = b->cap ? b->cap : 256;
+        while (b->n + n > b->cap)
+            b->cap *= 2;
+        b->p = xrealloc(b->p, b->cap);
+    }
+    if (d)
+        memcpy(b->p + b->n, d, n);
+    else
+        memset(b->p + b->n, 0, n);
+    b->n += n;
+    return at;
+}
+
+static void eput32(struct ebuf* b, uint32_t v) {
+    uint8_t w[4];
+    put32le(w, v);
+    eput(b, w, 4);
+}
+
+static void eput16(struct ebuf* b, uint32_t v) {
+    uint8_t w[2];
+    put16le(w, v);
+    eput(b, w, 2);
+}
+
+static uint32_t estr(struct ebuf* b, const char* s) {
+    return (uint32_t)eput(b, s, strlen(s) + 1);
+}
+
+static void esym(struct ebuf* b, uint32_t name, uint32_t value, uint32_t size,
+                 int bind, int type, uint16_t shndx) {
+    eput32(b, name);
+    eput32(b, value);
+    eput32(b, size);
+    uint8_t info[2] = {(uint8_t)(bind << 4 | type), 0};
+    eput(b, info, 2);
+    eput16(b, shndx);
+}
+
+/* the size of the function at the label, 0 when none */
+static uint32_t func_size(struct gctx* g, const struct symbol* y, bool* is) {
+    struct aspsx* a = g->a;
+    *is = false;
+    for (uint16_t seg = a->func_first; seg && a->dbg_by_seg[seg];) {
+        const uint16_t* w = a->dbg_by_seg[seg]->w;
+        uint32_t start = w[FN_START] | (uint32_t)w[FN_START + 1] << 16;
+        uint32_t end = w[FN_END] | (uint32_t)w[FN_END + 1] << 16;
+        seg = w[F_NEXT];
+        if (sym_by_seg(a, w[FN_SYM]) == y && (y->value & 0xFFFFFF) == start &&
+            end >= start &&
+            lnk_id(a, a->sect_sym[y->value >> 24]) == w[FN_SECT]) {
+            *is = true;
+            return end - start;
+        }
+    }
+    return 0;
+}
+
+static const struct symbol* label_named(struct gctx* g, const char* name) {
+    for (int h = 0; h < 256; h++)
+        for (const struct symbol* y = g->a->hash[h]; y; y = y->next)
+            if ((y->flags & SYM_LABEL) && !strcmp(y->name, name))
+                return y;
+    return NULL;
+}
+
+static void write_elf(struct gctx* g) {
+    struct aspsx* a = g->a;
+    struct ebuf file = {0}, sym = {0}, str = {0}, shstr = {0};
+    int ns = g->nsects;
+    /* section header indexes: 1..ns the sections, then one REL per section
+     * with relocations, .symtab, .strtab, .shstrtab */
+    int* rel_shndx = xcalloc(((size_t)ns + 1) * sizeof *rel_shndx);
+    int* symmap = xcalloc(((size_t)g->nsyms + 1) * sizeof *symmap);
+    int nsh = ns + 1;
+
+    for (int s = 0; s < ns; s++)
+        if (g->nrel[s])
+            rel_shndx[s] = nsh++;
+    int symtab = nsh++, strtab = nsh++, shstrtab = nsh++;
+
+    estr(&str, "");
+    estr(&shstr, "");
+    esym(&sym, 0, 0, 0, 0, 0, 0);
+    for (int s = 0; s < ns; s++)
+        esym(&sym, 0, 0, 0, STB_LOCAL, STT_SECTION, (uint16_t)(s + 1));
+    int nsym = ns + 1;
+
+    /* local labels and constants */
+    for (int h = 0; h < 256; h++) {
+        for (const struct symbol* y = a->hash[h]; y; y = y->next) {
+            uint16_t f = y->flags;
+            if ((f & SYM_CONST) && !(f & (SYM_GLOBL | SYM_XREF | SYM_COMM)) &&
+                (f & 0x0310)) {
+                esym(&sym, estr(&str, y->name), y->value, 0, STB_LOCAL,
+                     STT_NOTYPE, SHN_ABS);
+                nsym++;
+                continue;
+            }
+            if (!label_symbol(y) || (f & SYM_GLOBL))
+                continue;
+            int s = sect_index(g, lnk_id(a, a->sect_sym[y->value >> 24]));
+            if (s < 0)
+                fail(g, "label %s in no section", y->name);
+            bool fn;
+            uint32_t size = func_size(g, y, &fn);
+            esym(&sym, estr(&str, y->name), y->value & 0xFFFFFF, size,
+                 STB_LOCAL, fn ? STT_FUNC : STT_NOTYPE, (uint16_t)(s + 1));
+            nsym++;
+        }
+    }
+    int first_global = nsym;
+
+    /* the undefined symbols relocations refer to */
+    bool* used = xcalloc((size_t)g->nsyms + 1);
+    for (int s = 0; s < ns; s++)
+        for (size_t i = 0; i < g->nrel[s]; i++)
+            if (!g->rel[s][i].k.is_sect)
+                used[g->rel[s][i].k.idx] = true;
+    for (int i = 0; i < g->nsyms; i++) {
+        const struct gsym* y = &g->syms[i];
+        if (y->kind == 'd') {
+            uint16_t shndx = SHN_ABS;
+            uint32_t size = 0;
+            bool fn = false;
+            if (y->sect) {
+                int s = sect_index(g, y->sect);
+                if (s < 0)
+                    fail(g, "symbol %s: unknown section id %u", y->name,
+                         y->sect);
+                shndx = (uint16_t)(s + 1);
+                const struct symbol* l = label_named(g, y->name);
+                if (l)
+                    size = func_size(g, l, &fn);
+            }
+            esym(&sym, estr(&str, y->name), y->val, size, STB_GLOBAL,
+                 fn ? STT_FUNC : STT_NOTYPE, shndx);
+        } else if (y->kind == 'c') {
+            uint32_t al = 1; /* lnk2elf's alignment */
+            while (al < y->val && al < 16)
+                al <<= 1;
+            esym(&sym, estr(&str, y->name), al, y->val, STB_GLOBAL, STT_OBJECT,
+                 SHN_COMMON);
+        } else if (used[i]) {
+            esym(&sym, estr(&str, y->name), 0, 0, STB_GLOBAL, STT_NOTYPE, 0);
+        } else {
+            continue;
+        }
+        symmap[i] = nsym++;
+    }
+    free(used);
+
+    /* the file: header, section contents, relocations, tables, headers */
+    eput(&file, NULL, 52);
+    uint32_t* off = xcalloc(((size_t)nsh + 1) * sizeof *off);
+    uint32_t* size = xcalloc(((size_t)nsh + 1) * sizeof *size);
+    for (int s = 0; s < ns; s++) {
+        const struct gsec* sec = &g->sects[s];
+        while (file.n % 4)
+            eput(&file, NULL, 1);
+        off[s + 1] = (uint32_t)file.n;
+        size[s + 1] = (uint32_t)sec->len;
+        if (sec->nobits) {
+            for (size_t i = 0; i < sec->len; i++)
+                if (sec->data[i])
+                    fail(g, "section %s: initialised data in a bss section",
+                         sec->name);
+        } else {
+            eput(&file, sec->data, sec->len);
+        }
+    }
+    for (int s = 0; s < ns; s++) {
+        if (!rel_shndx[s])
+            continue;
+        while (file.n % 4)
+            eput(&file, NULL, 1);
+        off[rel_shndx[s]] = (uint32_t)file.n;
+        size[rel_shndx[s]] = (uint32_t)(8 * g->nrel[s]);
+        for (size_t i = 0; i < g->nrel[s]; i++) {
+            const struct reloc* r = &g->rel[s][i];
+            int si = r->k.is_sect ? r->k.idx + 1 : symmap[r->k.idx];
+            if (!si)
+                fail(g, "relocation to a symbol with no ELF symbol");
+            eput32(&file, r->off);
+            eput32(&file, (uint32_t)si << 8 | r->type);
+        }
+    }
+    while (file.n % 4)
+        eput(&file, NULL, 1);
+    off[symtab] = (uint32_t)eput(&file, sym.p, sym.n);
+    size[symtab] = (uint32_t)sym.n;
+    off[strtab] = (uint32_t)eput(&file, str.p, str.n);
+    size[strtab] = (uint32_t)str.n;
+
+    uint32_t* shname = xcalloc(((size_t)nsh + 1) * sizeof *shname);
+    char name[300];
+    for (int s = 0; s < ns; s++) {
+        const char* n =
+            strcmp(g->sects[s].name, ".rdata") ? g->sects[s].name : ".rodata";
+        shname[s + 1] = estr(&shstr, n);
+        if (rel_shndx[s]) {
+            snprintf(name, sizeof name, ".rel%s", n);
+            shname[rel_shndx[s]] = estr(&shstr, name);
+        }
+    }
+    shname[symtab] = estr(&shstr, ".symtab");
+    shname[strtab] = estr(&shstr, ".strtab");
+    shname[shstrtab] = estr(&shstr, ".shstrtab");
+    off[shstrtab] = (uint32_t)eput(&file, shstr.p, shstr.n);
+    size[shstrtab] = (uint32_t)shstr.n;
+    while (file.n % 4)
+        eput(&file, NULL, 1);
+    uint32_t shoff = (uint32_t)file.n;
+
+    eput(&file, NULL, 40); /* the null section header */
+    for (int i = 1; i < nsh; i++) {
+        uint32_t type, flags = 0, link = 0, info = 0, align = 4, entsize = 0;
+        if (i <= ns) {
+            const struct gsec* sec = &g->sects[i - 1];
+            const char* k = sec->kind;
+            type = sec->nobits ? SHT_NOBITS : SHT_PROGBITS;
+            flags =
+                !strcmp(k, ".text") || !strncmp(k, ".text.", 6)
+                    ? SHF_ALLOC | SHF_EXECINSTR
+                : !strcmp(k, ".rdata") || !strcmp(k, ".rodata") ||
+                        !strncmp(k, ".rodata.", 8) || !strncmp(k, ".rdata.", 7)
+                    ? SHF_ALLOC
+                    : SHF_ALLOC | SHF_WRITE;
+            if (gp_section(sec))
+                flags |= SHF_MIPS_GPREL;
+        } else if (i == symtab) {
+            type = SHT_SYMTAB;
+            link = (uint32_t)strtab;
+            info = (uint32_t)first_global;
+            entsize = 16;
+        } else if (i == strtab || i == shstrtab) {
+            type = SHT_STRTAB;
+            align = 1;
+        } else {
+            int s = 0;
+            while (rel_shndx[s] != i)
+                s++;
+            type = SHT_REL;
+            flags = SHF_INFO_LINK;
+            link = (uint32_t)symtab;
+            info = (uint32_t)(s + 1);
+            entsize = 8;
+        }
+        eput32(&file, shname[i]);
+        eput32(&file, type);
+        eput32(&file, flags);
+        eput32(&file, 0);
+        eput32(&file, off[i]);
+        eput32(&file, size[i]);
+        eput32(&file, link);
+        eput32(&file, info);
+        eput32(&file, align);
+        eput32(&file, entsize);
+    }
+
+    static const uint8_t ident[16] = {0x7F, 'E', 'L', 'F', 1, 1, 1};
+    uint8_t* h = file.p;
+    memcpy(h, ident, 16);
+    put16le(h + 16, 1); /* ET_REL */
+    put16le(h + 18, 8); /* EM_MIPS */
+    put32le(h + 20, 1); /* EV_CURRENT */
+    put32le(h + 32, shoff);
+    put32le(h + 36, 1); /* EF_MIPS_NOREORDER, mips1, as GNU as */
+    put16le(h + 40, 52);
+    put16le(h + 46, 40);
+    put16le(h + 48, (uint32_t)nsh);
+    put16le(h + 50, (uint32_t)shstrtab);
+    if (fwrite(file.p, 1, file.n, g->out) != file.n)
+        fail(g, "cannot write %s", a->obj_name);
+
+    free(file.p);
+    free(sym.p);
+    free(str.p);
+    free(shstr.p);
+    free(rel_shndx);
+    free(symmap);
+    free(off);
+    free(size);
+    free(shname);
+}
+
 /* Translate the finished object (a->obj) into GNU as source in the -o
  * file. False after an error (reported on stderr, no output left). */
+/* GNU as: the program with the --gas-arg arguments, then -o object source */
+static bool run_as(struct aspsx* a, const char* src) {
+    int n = 0;
+    const char** argv = xcalloc((size_t)(a->gas.nas_args + 5) * sizeof *argv);
+    argv[n++] = a->gas.as_prog;
+    for (int i = 0; i < a->gas.nas_args; i++)
+        argv[n++] = a->gas.as_args[i];
+    argv[n++] = "-o";
+    argv[n++] = a->obj_name;
+    argv[n++] = src;
+    fflush(stdout);
+#ifdef _WIN32
+    intptr_t status = _spawnvp(_P_WAIT, argv[0], argv);
+#else
+    pid_t pid;
+    int status = -1;
+    if (posix_spawnp(&pid, argv[0], NULL, NULL, (char* const*)argv, environ) ==
+            0 &&
+        waitpid(pid, &status, 0) == pid && WIFEXITED(status))
+        status = WEXITSTATUS(status);
+    else
+        status = -1;
+#endif
+    free(argv);
+    return status == 0;
+}
+
 bool gas_write(struct aspsx* a) {
     struct gctx* g = xcalloc(sizeof *g);
+    char as_src[LINE_MAX + 8];
     long n;
     uint8_t* buf = NULL;
     bool ok = true;
@@ -1550,13 +1906,29 @@ bool gas_write(struct aspsx* a) {
         free(caps);
         for (int s = 0; s < g->nsects; s++)
             order_relocs(g, s);
-        g->out = fopen(a->obj_name, "w");
+        bool elf = a->gas.elf && !a->gas.any && !a->gas.bss_commons;
+        /* --elf-with-gas-passthrough: the GNU as source beside the object */
+        const char* name = a->obj_name;
+        if (a->gas.elf && !elf) {
+            snprintf(as_src, sizeof as_src, "%s.s", a->obj_name);
+            name = as_src;
+        }
+        g->out = fopen(name, elf ? "wb" : "w");
         if (!g->out)
-            fail(g, "cannot create %s", a->obj_name);
-        write_source(g);
+            fail(g, "cannot create %s", name);
+        if (elf)
+            write_elf(g);
+        else
+            write_source(g);
         if (fclose(g->out))
-            fail(g, "cannot write %s", a->obj_name);
+            fail(g, "cannot write %s", name);
         g->out = NULL;
+        if (name == as_src) {
+            bool as_ok = run_as(a, as_src);
+            remove(as_src);
+            if (!as_ok)
+                fail(g, "%s failed", a->gas.as_prog);
+        }
     } else {
         fprintf(stderr, "aspsx: --gas: %s\n", g->msg);
         if (g->out)
